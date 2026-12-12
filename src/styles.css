@@ -348,3 +348,11 @@
 .terminal-balance-card>p{margin:12px 0 0;font-size:10px;color:var(--muted)}
 @media(max-width:900px){.terminal-playback{grid-template-columns:1fr 1fr}.terminal-scrubber{grid-column:1/-1}.terminal-lower{grid-template-columns:1fr 1fr}}
 @media(max-width:650px){.terminal-topline{align-items:flex-start;flex-direction:column}.terminal-toolbar{align-items:flex-start;flex-direction:column}.terminal-price{align-items:flex-start}.terminal-playback{grid-template-columns:1fr}.terminal-scrubber{grid-column:auto}.terminal-lower{grid-template-columns:1fr}.terminal-chart-card{padding:13px 10px 8px}.terminal-chart svg{height:260px}}
+
+/* Interactive chart navigation */
+.terminal-chart svg{cursor:grab;touch-action:none;user-select:none}
+.terminal-chart svg.is-dragging{cursor:grabbing}
+.terminal-chart-tools{display:flex;align-items:center;gap:6px}
+.terminal-chart-tools small{font:8px 'DM Mono';letter-spacing:.08em;color:var(--muted);margin-right:4px}
+.terminal-chart-tools button{min-width:29px;height:27px;padding:0 8px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:var(--ink);font-size:12px}
+.terminal-chart-tools button:hover{border-color:var(--orange);color:var(--orange)}

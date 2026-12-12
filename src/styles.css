@@ -284,7 +284,7 @@
 .tour-tip-arrow{position:absolute;left:25px;top:-9px;width:16px;height:16px;background:var(--surface);border-left:1px solid var(--line);border-top:1px solid var(--line);transform:rotate(45deg)}
 .tour-progress{font:9px 'DM Mono';letter-spacing:.1em;color:var(--orange)}.tour-tip h3{margin:10px 0 7px;font-size:18px}.tour-tip p{margin:0;color:var(--muted);font-size:13px;line-height:1.55}
 .tour-actions{display:flex;align-items:center;justify-content:space-between;margin-top:17px}.tour-skip{border:0;background:none;color:var(--muted);font-size:11px}.tour-actions .primary{padding:10px 14px}
-[data-tour]{position:relative;z-index:1001!important;outline:2px solid var(--orange)!important;outline-offset:4px!important;border-radius:10px}
+.tour-highlight{position:relative;z-index:1001!important;outline:2px solid var(--orange)!important;outline-offset:4px!important;border-radius:10px;box-shadow:0 0 0 5px rgba(217,67,24,.10)!important}
 .sidebar-bottom{display:flex;flex-direction:column;gap:9px;align-items:center}.sidebar-bottom-action{width:42px;height:38px;display:grid;place-items:center;border:0;border-radius:12px;background:transparent;color:var(--muted)}
 .sidebar-bottom-action:hover,.sidebar-bottom-action.active{background:#fff;color:var(--orange);box-shadow:0 5px 16px rgba(26,25,23,.1)}
 .sidebar .profile{width:100%;display:flex;align-items:center;justify-content:center;border:0!important;padding:0!important;background:transparent;cursor:pointer}.sidebar .profile i{display:grid;place-items:center}.sidebar .profile.active i{outline:2px solid var(--ink);outline-offset:3px}

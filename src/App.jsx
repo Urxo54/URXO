@@ -1,0 +1,7 @@
+import React,{useEffect,useState} from 'react';
+import Sidebar from './components/Sidebar.jsx';
+import Overview from './pages/Overview.jsx';
+import Terminal from './pages/Terminal.jsx';
+import Archive from './pages/Archive.jsx';
+import Analytics from './pages/Analytics.jsx';
+export default function App(){const[entered,setEntered]=useState(false),[page,setPage]=useState('Обзор'),[balance,setBalance]=useState(5283),[symbol,setSymbol]=useState('BTC/USDT'),[trades,setTrades]=useState([]);useEffect(()=>{const fn=e=>{if(e.data?.type==='urxo-enter')setEntered(true)};window.addEventListener('message',fn);return()=>window.removeEventListener('message',fn)},[]);const trade=(side,result)=>{const pnl=result==='TP'?28:-12;setBalance(v=>v+pnl);setTrades(v=>[{side,result,pnl,symbol},...v])};const open=(s,d)=>{setSymbol(s);setPage('Терминал')};return <>{!entered?<iframe className="intro-frame" src="/intro.html" title="URXO intro"/>:<div className="layout"><Sidebar page={page} setPage={setPage} balance={balance}/><main><header><div><label>URXO / SIMULATOR</label><h2>{page}</h2></div><button onClick={()=>setEntered(false)}>Повторить интро</button></header>{page==='Обзор'&&<Overview balance={balance} trade={trade} go={()=>setPage('Терминал')}/>}{page==='Терминал'&&<Terminal symbol={symbol} setSymbol={setSymbol} trade={trade} balance={balance}/>}{page==='Архив 2017–2024'&&<Archive open={open}/>}{page==='Аналитика'&&<Analytics balance={balance} trades={trades}/>}</main></div>}</>}

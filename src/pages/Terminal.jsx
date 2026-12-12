@@ -58,7 +58,7 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
  const clearLines=()=>{if(chartRef.current){priceLines.current.forEach(x=>{try{candleRef.current?.removePriceLine(x)}catch{}})}priceLines.current=[]};
  const addLine=(value,color,title)=>{if(!candleRef.current||!Number.isFinite(value))return;const line=candleRef.current.createPriceLine({price:value,color,lineWidth:2,lineStyle:2,axisLabelVisible:true,title});priceLines.current.push(line)};
  useEffect(()=>{
-  setStartIndex(Math.floor(history.length*(.1+Math.random()*.8)));setCursor(0);setPlaying(false);setPosition(null);setPending(null);setClosed([]);setMarks([]);
+  setStartIndex(Math.floor(history.length*(.1+Math.random()*.8)));setCursor(0);setPlaying(false);setPosition(null);setPending(null);setClosed([]);setMarks([]);setZones([]);
  },[symbol,tf,session]);
  useEffect(()=>{
   if(!chartHost.current)return;
@@ -115,9 +115,10 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
  const seek=value=>{if(position||pending){setNote('Сначала закрой позицию или отмени отложенную заявку.');return}setPlaying(false);setCursor(value)};
  const stepBack=()=>seek(Math.max(0,cursor-1));
  const stepForward=()=>{setPlaying(false);advance()};
- const restart=()=>{setPlaying(false);setPosition(null);setPending(null);setCursor(0);setClosed([]);setAnalysis(false)};
+ const restart=()=>{setPlaying(false);setPosition(null);setPending(null);setCursor(0);setClosed([]);setAnalysis(false);setSession(v=>v+1)};
  const drawLine=()=>{setDrawMode('line');setAnnotation('');setNote('Введи цену уровня и нажми «Добавить отметку».')};
  const addMark=()=>{const p=Number(annotation);if(Number.isFinite(p)&&p>0){setMarks(v=>[...v,{price:p,text:'УРОВЕНЬ'}]);setAnnotation('');setDrawMode('none');setNote('Уровень добавлен на график.')}};
+ const addZone=()=>{const parts=annotation.split(',').map(Number);const a=parts[0],b=parts[1];if(Number.isFinite(a)&&Number.isFinite(b)&&a>0&&b>0&&a!==b){setZones(v=>[...v,{high:Math.max(a,b),low:Math.min(a,b)}]);setAnnotation('');setDrawMode('none');setNote('Ценовая зона добавлена на график.')}};
  const zoomIn=()=>chartRef.current?.timeScale().applyOptions({barSpacing:14});
  const zoomOut=()=>chartRef.current?.timeScale().applyOptions({barSpacing:6});
  return <section className="terminal-workspace">
@@ -125,7 +126,7 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
   <div className="terminal-main-layout">
    <div className="terminal-chart-column"><article className="terminal-chart-card">
     <div className="terminal-chart-heading"><div><b>{symbol}</b><span> · {tf} · ЛОКАЛЬНАЯ ДЕМО-ИСТОРИЯ</span></div><div className="terminal-chart-tools"><button onClick={zoomOut}>−</button><button onClick={zoomIn}>+</button><button onClick={()=>chartRef.current?.timeScale().fitContent()}>Сбросить</button></div></div>
-    <div className="terminal-chart terminal-tv-chart"><div ref={chartHost} className="terminal-chart-canvas"/><div className="terminal-chart-footer"><span>ПОКАЗАНО {visibleData.length} / {history.length} СВЕЧЕЙ</span><span>{new Date(current.time*1000).toISOString().slice(0,16).replace('T',' ') } UTC</span></div></div>
+    <div className="terminal-chart terminal-tv-chart"><div ref={chartHost} className="terminal-chart-canvas terminal-chart-stage">{zones.map((z,i)=>{const a=candleRef.current?.priceToCoordinate(z.high),b=candleRef.current?.priceToCoordinate(z.low);if(a==null||b==null)return null;return <div key={i} className="terminal-zone-overlay" style={{top:Math.min(a,b),height:Math.max(2,Math.abs(b-a))}}/>})}</div><div className="terminal-chart-footer"><span>ПОКАЗАНО {visibleData.length} / {history.length} СВЕЧЕЙ</span><span>{new Date(current.time*1000).toISOString().slice(0,16).replace('T',' ') } UTC</span></div></div>
     <div className="terminal-chart-bottom"><div><small>ТЕКУЩАЯ ЦЕНА</small><b>{fmt(price)}</b></div><div><small>БУДУЩЕЕ</small><b>СКРЫТО</b></div><div><small>ПОЗИЦИЯ В ИСТОРИИ</small><b>{Math.round(visibleEnd/history.length*100)}%</b></div></div>
    </article>
    <article className="terminal-playback">
@@ -146,9 +147,9 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
      <p className="terminal-note">{note||'Ордер исполнится по правилам исторических OHLC-свечей. При касании SL и TP в одной свече приоритет у SL.'}</p>
     </article>
     <article className="terminal-order-card"><div className="terminal-card-heading"><div><span>РАЗМЕТКА ГРАФИКА</span><h2>Инструменты</h2></div></div>
-     <div className="terminal-draw-tools"><button onClick={drawLine}>＋ Уровень</button><button onClick={()=>{setAnnotation('');setDrawMode('text');setNote('Добавь текстовую заметку к текущей цене.')}}>Текст</button><button onClick={()=>{setMarks([]);setNote('Разметка очищена.')}}>Очистить</button></div>
+     <div className="terminal-draw-tools"><button onClick={drawLine}>＋ Уровень</button><button onClick={()=>{setAnnotation('');setDrawMode('rectangle');setNote('Введи верхнюю и нижнюю границу зоны через запятую.')}}>Прямоугольник</button><button onClick={()=>{setAnnotation('');setDrawMode('text');setNote('Добавь текстовую заметку к текущей цене.')}}>Текст</button><button onClick={()=>{setMarks([]);setNote('Разметка очищена.')}}>Очистить</button></div>
      {drawMode==='line'&&<div className="terminal-annotation"><input type="number" value={annotation} onChange={e=>setAnnotation(e.target.value)} placeholder="Цена уровня"/><button onClick={addMark}>Добавить отметку</button></div>}
-     {drawMode==='text'&&<div className="terminal-annotation"><input value={annotation} onChange={e=>setAnnotation(e.target.value)} placeholder="Текст заметки"/><button onClick={()=>{if(annotation.trim()){setMarks(v=>[...v,{price,text:annotation.trim()}]);setAnnotation('');setDrawMode('none');setNote('Текстовая заметка добавлена.')}}}>Добавить текст</button></div>}
+     {drawMode==='text'&&<div className="terminal-annotation"><input value={annotation} onChange={e=>setAnnotation(e.target.value)} placeholder="Текст заметки"/><button onClick={()=>{if(annotation.trim()){setMarks(v=>[...v,{price,text:annotation.trim()}]);setAnnotation('');setDrawMode('none');setNote('Текстовая заметка добавлена.')}}}>Добавить текст</button></div>}{drawMode==='rectangle'&&<div className="terminal-annotation"><input value={annotation} onChange={e=>setAnnotation(e.target.value)} placeholder="Верхняя цена, нижняя цена"/><button onClick={addZone}>Добавить зону</button></div>}
      <p className="terminal-note">Уровни отображаются горизонтальными линиями. Будущее не раскрывается.</p>
     </article>
     <article className="terminal-balance-card"><span>ТРЕНИРОВОЧНЫЙ БАЛАНС</span><strong>{fmt(balance)} <small>PTS</small></strong><div className="terminal-balance-divider"/><div><span>Закрыто сделок</span><b>{closed.length}</b></div><div><span>Последний результат</span><b className={closed[0]?.pnl>0?'green':closed[0]?.pnl<0?'red':''}>{closed.length?(closed[0].pnl>0?'+':'')+closed[0].pnl+' PTS':'—'}</b></div><p>Стартовый счёт — 100 очков. Начисление рассчитывается по R:R; один идентификатор сделки засчитывается только один раз.</p></article>

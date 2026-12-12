@@ -361,3 +361,41 @@
 .terminal-tv-chart .terminal-chart-footer{margin-top:0}
 .terminal-chart-tools button{cursor:pointer}
 @media(max-width:650px){.terminal-tv-chart .terminal-chart-canvas{height:320px}}
+
+
+/* Terminal: chart on the left, trading controls on the right */
+.terminal-main-layout{
+  display:grid;
+  grid-template-columns:minmax(0,1fr) 340px;
+  align-items:start;
+  gap:16px;
+}
+.terminal-chart-column{min-width:0}
+.terminal-controls-column{min-width:0;display:flex;flex-direction:column;gap:12px}
+.terminal-controls-column .terminal-toolbar,
+.terminal-controls-column .terminal-playback,
+.terminal-controls-column .terminal-lower{margin:0}
+.terminal-controls-column .terminal-toolbar{align-items:flex-start;flex-direction:column}
+.terminal-controls-column .terminal-timeframes{width:100%}
+.terminal-controls-column .terminal-price{align-items:flex-start}
+.terminal-controls-column .terminal-playback{display:flex;flex-direction:column;align-items:stretch;gap:12px}
+.terminal-controls-column .terminal-playback-buttons{display:grid;grid-template-columns:1fr}
+.terminal-controls-column .terminal-playback-buttons button{width:100%}
+.terminal-controls-column .terminal-speed{justify-content:space-between}
+.terminal-controls-column .terminal-scrubber{width:100%}
+.terminal-controls-column .terminal-lower{grid-template-columns:1fr}
+.terminal-controls-column .terminal-order-buttons{flex-direction:column}
+.terminal-controls-column .terminal-order-buttons button{width:100%}
+@media(max-width:1050px){
+  .terminal-main-layout{grid-template-columns:minmax(0,1fr) 300px;gap:12px}
+}
+@media(max-width:780px){
+  .terminal-main-layout{grid-template-columns:1fr}
+  .terminal-controls-column{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+  .terminal-controls-column .terminal-lower{grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .terminal-controls-column .terminal-playback{grid-column:1/-1}
+}
+@media(max-width:560px){
+  .terminal-controls-column,.terminal-controls-column .terminal-lower{grid-template-columns:1fr}
+  .terminal-controls-column .terminal-lower{grid-column:auto}
+}

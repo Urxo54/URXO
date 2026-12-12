@@ -104,7 +104,7 @@
   const cur = c('div', 'cur', '▲'); cur.id = 'cur'; cur.style.cssText = 'font-size:16px;color:#1A1917;transform:rotate(-25deg)';
   trk.append(tks, thm, cur);
   const dtWrap = c('div', 'm'); dtWrap.style.marginTop = '18px';
-  const dt = c('span', '', '2017.06.08'); dt.id = 'dt'; dt.style.cssText = 'font-size:28px;font-weight:900;color:#D94318';
+  const dt = c('span', '', '2018.01.01'); dt.id = 'dt'; dt.style.cssText = 'font-size:28px;font-weight:900;color:#D94318';
   dtWrap.appendChild(dt);
   right3.append(trk, dtWrap);
   sp3.append(txt3, right3); s3.appendChild(sp3);
@@ -248,7 +248,7 @@ candleInt = setInterval(() => {
 let nextP = Math.max(55, Math.min(285, lastP + nextMove()));
 addCandle(lastP, nextP); lastP = nextP;
 }, 65);
-curP = 14; thm.style.left = cur.style.left = '14%'; dt.textContent = '2017.06.08';
+curP = 14; thm.style.left = cur.style.left = '14%'; dt.textContent = '2018.01.01';
 bal.textContent = '100';
 t1.className = 'trd'; t2.className = 'trd';
 p1.className = 'fly m'; p2.className = 'fly m';

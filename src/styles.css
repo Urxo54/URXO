@@ -416,3 +416,7 @@
 .terminal-pending{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;font:11px 'DM Mono'}
 .terminal-pending b{color:#B47B16}
 @media(max-width:650px){.terminal-chart-canvas{height:360px}.terminal-chart-bottom{flex-wrap:wrap}}
+
+.terminal-chart-stage{position:relative}
+.terminal-zone-overlay{position:absolute;left:0;right:0;z-index:8;pointer-events:none;background:rgba(217,67,24,.12);border-top:1px solid rgba(217,67,24,.55);border-bottom:1px solid rgba(217,67,24,.55)}
+.terminal-chart-stage canvas{z-index:1}

@@ -132,8 +132,7 @@ return tr;
 const t2 = makeTrd('t2', 'p2', '#D63D1A', 'SHORT · SL', '-12');
 const t1 = makeTrd('t1', 'p1', '#0E8A55', 'LONG · TP', '+28');
 stk.append(t2, t1);
-const p1 = document.getElementById('p1');
-const p2 = document.getElementById('p2');
+
 ledger.append(balRow, stk);
 const txt4 = c('div'); txt4.style.textAlign = 'right';
 const h4 = c('div', 'h1', 'СИСТЕМА'); h4.appendChild(c('br'));
@@ -157,6 +156,8 @@ const btnEnter = c('button', 'm', 'ПРОДОЛЖИТЬ →'); btnEnter.id = 'bt
 btnEnter.style.cssText = 'margin-top:28px;padding:16px 36px;background:#1A1917;color:#F3F1EC;border:none;border-radius:4px;font-weight:800;font-size:13px;letter-spacing:2px;cursor:pointer';
 s9.appendChild(btnEnter);
 intro.append(s1, s2, s3, s4, s5, s8, s9);
+const p1 = document.getElementById('p1');
+const p2 = document.getElementById('p2');
 
 for (let i = 0; i < 8; i++) {
 let a = i / 8 * 6.28, d = c('div', 'dot');

@@ -1,107 +1,159 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {createChart,CandlestickSeries,ColorType,CrosshairMode} from 'lightweight-charts';
 
-const TIMEFRAMES=['1M','5M','15M','1H','4H','1D'];
+const TIMEFRAMES=['MN1','W1','D1','H4','H1'];
 const SPEEDS=[1,2,5,10];
-const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const fmt=(n)=>Number(n).toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:5});
+const tfSeconds={MN1:2592000,W1:604800,D1:86400,H4:14400,H1:3600};
 
-function makeHistory(tf){
- const scale=({'1M':.42,'5M':.7,'15M':1,'1H':1.45,'4H':2.1,'1D':3.1})[tf];
- const interval=({'1M':60,'5M':300,'15M':900,'1H':3600,'4H':14400,'1D':86400})[tf];
- let prev=100000;
- return Array.from({length:500},(_,i)=>{
-  const drift=(Math.sin(i*.105)*12+Math.cos(i*.047)*7)*scale;
-  const impulse=Math.sin(i*.61)*8*scale;
-  const open=prev;
-  const close=clamp(open+drift+impulse,99500,100500);
-  const high=Math.max(open,close)+5+Math.abs(Math.sin(i*1.7))*(7*scale+3);
-  const low=Math.min(open,close)-5-Math.abs(Math.cos(i*1.3))*(7*scale+3);
-  prev=close;
-  return {time:1700000000+i*interval,open,high,low,close};
+function makeBaseHistory(symbol){
+ let seed=symbol.split('').reduce((a,c)=>a+c.charCodeAt(0),21613);
+ const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
+ let price=symbol==='EUR/USD'?1.085:symbol==='XAU/USD'?2050:17500;
+ const out=[];let time=Date.UTC(2018,0,1)/1000;
+ for(let i=0;i<12000;i++){
+  const volatility=symbol==='EUR/USD'?.00075:symbol==='XAU/USD'?2.8:24;
+  const open=price, drift=(rand()-.49)*volatility*2.8+Math.sin(i/115)*volatility*.18;
+  const close=Math.max(.0001,open+drift),high=Math.max(open,close)+rand()*volatility*.8,low=Math.min(open,close)-rand()*volatility*.8;
+  out.push({time,open,high,low,close});price=close;time+=3600;
+ }
+ return out;
+}
+function aggregate(base,tf){
+ if(tf==='H1')return base;
+ const unit=tfSeconds[tf],groups=new Map();
+ base.forEach(c=>{
+  const d=new Date(c.time*1000);let start;
+  if(tf==='MN1')start=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),1)/1000;
+  else if(tf==='W1'){const day=(d.getUTCDay()+6)%7;start=Math.floor(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()-day)/1000)}
+  else if(tf==='D1')start=Math.floor(c.time/86400)*86400;
+  else start=Math.floor(c.time/unit)*unit;
+  const old=groups.get(start);
+  if(!old)groups.set(start,{time:start,open:c.open,high:c.high,low:c.low,close:c.close});
+  else{old.high=Math.max(old.high,c.high);old.low=Math.min(old.low,c.low);old.close=c.close}
  });
+ return [...groups.values()];
 }
 
-export default function Terminal({trade,balance}){
- const[tf,setTf]=useState('1H');
- const[playing,setPlaying]=useState(false);
- const[speed,setSpeed]=useState(1);
- const[step,setStep]=useState(0);
- const[position,setPosition]=useState(null);
- const chartHost=useRef(null);
- const chartRef=useRef(null);
- const candleRef=useRef(null);
- const history=useMemo(()=>makeHistory(tf),[tf]);
- const visibleEnd=180+step;
+export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
+ const[tf,setTf]=useState('H1'),[playing,setPlaying]=useState(false),[speed,setSpeed]=useState(1);
+ const[position,setPosition]=useState(null),[pending,setPending]=useState(null),[drawMode,setDrawMode]=useState('none');
+ const[annotation,setAnnotation]=useState(''),[note,setNote]=useState(''),[session,setSession]=useState(0),[analysis,setAnalysis]=useState(false);
+ const chartHost=useRef(null),chartRef=useRef(null),candleRef=useRef(null),priceLines=useRef([]);
+ const history=useMemo(()=>aggregate(makeBaseHistory(symbol),tf),[symbol,tf,session]);
+ const [startIndex,setStartIndex]=useState(()=>Math.floor(history.length*.35));
+ const [cursor,setCursor]=useState(0),[slInput,setSlInput]=useState(''),[tpInput,setTpInput]=useState(''),[limitInput,setLimitInput]=useState('');
+ const [closed,setClosed]=useState([]);
+ const start=Math.max(2,Math.min(history.length-3,startIndex));
+ const visibleEnd=Math.min(history.length,start+cursor+1);
  const visibleData=history.slice(0,visibleEnd);
- const last=visibleData[visibleData.length-1];
- const currentPrice=last.close;
- const entry=position?.entry;
- const tp=entry?+(entry+(position.side==='LONG'?28:-28)):null;
- const sl=entry?+(entry+(position.side==='LONG'?-12:12)):null;
-
+ const current=visibleData[visibleData.length-1]||history[start];
+ const price=current?.close??0;
+ const [marks,setMarks]=useState([]);
+ const maxCursor=Math.max(0,history.length-start-1);
+ const risk=position?Math.abs(position.entry-position.sl):0;
+ const reward=position?Math.abs(position.tp-position.entry):0;
+ const rr=risk?reward/risk:0;
+ const clearLines=()=>{if(chartRef.current){priceLines.current.forEach(x=>{try{candleRef.current?.removePriceLine(x)}catch{}})}priceLines.current=[]};
+ const addLine=(value,color,title)=>{if(!candleRef.current||!Number.isFinite(value))return;const line=candleRef.current.createPriceLine({price:value,color,lineWidth:2,lineStyle:2,axisLabelVisible:true,title});priceLines.current.push(line)};
+ useEffect(()=>{
+  setStartIndex(Math.floor(history.length*(.1+Math.random()*.8)));setCursor(0);setPlaying(false);setPosition(null);setPending(null);setClosed([]);setMarks([]);
+ },[symbol,tf,session]);
  useEffect(()=>{
   if(!chartHost.current)return;
-  const chart=createChart(chartHost.current,{
-   width:chartHost.current.clientWidth,
-   height:420,
-   layout:{background:{type:ColorType.Solid,color:'#FAF9F5'},textColor:'#77736b',fontFamily:'DM Sans, Arial, sans-serif'},
-   grid:{vertLines:{color:'rgba(26,25,23,.055)'},horzLines:{color:'rgba(26,25,23,.055)'}},
-   crosshair:{mode:CrosshairMode.Normal,vertLine:{color:'#D94318',width:1,style:2,labelBackgroundColor:'#D94318'},horzLine:{color:'#D94318',width:1,style:2,labelBackgroundColor:'#D94318'}},
-   rightPriceScale:{borderColor:'rgba(26,25,23,.15)',scaleMargins:{top:.12,bottom:.12}},
-   timeScale:{borderColor:'rgba(26,25,23,.15)',timeVisible:true,secondsVisible:false,rightOffset:8,barSpacing:9},
-   handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:true},
-   handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:{time:true,price:true},axisDoubleClickReset:true},
-  });
-  const candles=chart.addSeries(CandlestickSeries,{
-   upColor:'#0E8A55',downColor:'#D94318',borderUpColor:'#0E8A55',borderDownColor:'#D94318',
-   wickUpColor:'#0E8A55',wickDownColor:'#D94318',
-  });
-  chartRef.current=chart;candleRef.current=candles;
-  const resize=()=>{if(chartHost.current)chart.applyOptions({width:chartHost.current.clientWidth})};
+  const chart=createChart(chartHost.current,{width:chartHost.current.clientWidth,height:560,layout:{background:{type:ColorType.Solid,color:'#FAF9F5'},textColor:'#77736b',fontFamily:'DM Sans, Arial, sans-serif'},grid:{vertLines:{color:'rgba(26,25,23,.055)'},horzLines:{color:'rgba(26,25,23,.055)'}},crosshair:{mode:CrosshairMode.Normal,vertLine:{color:'#D94318',width:1,style:2,labelBackgroundColor:'#D94318'},horzLine:{color:'#D94318',width:1,style:2,labelBackgroundColor:'#D94318'}},rightPriceScale:{borderColor:'rgba(26,25,23,.15)',scaleMargins:{top:.15,bottom:.15}},timeScale:{borderColor:'rgba(26,25,23,.15)',timeVisible:true,secondsVisible:false,rightOffset:14,barSpacing:9},handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:true},handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:{time:true,price:true},axisDoubleClickReset:true}});
+  const series=chart.addSeries(CandlestickSeries,{upColor:'#0E8A55',downColor:'#D94318',borderUpColor:'#0E8A55',borderDownColor:'#D94318',wickUpColor:'#0E8A55',wickDownColor:'#D94318'});
+  chartRef.current=chart;candleRef.current=series;
+  const resize=()=>chart.applyOptions({width:chartHost.current?.clientWidth||chartHost.current.clientWidth});
   const observer=new ResizeObserver(resize);observer.observe(chartHost.current);
-  return()=>{observer.disconnect();chart.remove();chartRef.current=null;candleRef.current=null};
+  return()=>{observer.disconnect();chart.remove();chartRef.current=null;candleRef.current=null;priceLines.current=[]};
  },[]);
-
  useEffect(()=>{
-  if(!candleRef.current||!chartRef.current)return;
-  candleRef.current.setData(visibleData);
-  if(step===0)chartRef.current.timeScale().fitContent();
-  else if(playing)chartRef.current.timeScale().scrollToRealTime();
- },[visibleData,step,playing]);
-
- useEffect(()=>{if(!playing)return;const id=setInterval(()=>setStep(v=>v>=100?0:v+1),850/speed);return()=>clearInterval(id)},[playing,speed]);
- const openPosition=side=>{setPlaying(false);setPosition({side,entry:currentPrice,openedAt:step})};
- const closePosition=result=>{if(!position)return;trade(position.side,result);setPosition(null)};
- const resetChart=()=>{chartRef.current?.timeScale().fitContent();chartRef.current?.priceScale('right').applyOptions({autoScale:true})};
+  if(!candleRef.current||!chartRef.current||!visibleData.length)return;
+  clearLines();candleRef.current.setData(visibleData);
+  if(cursor===0)chartRef.current.timeScale().fitContent();else chartRef.current.timeScale().scrollToRealTime();
+  if(position){addLine(position.entry,'#1A1917','ENTRY');addLine(position.sl,'#D94318','SL');addLine(position.tp,'#0E8A55','TP')}
+  if(pending)addLine(pending.price,'#D18B18','LIMIT');
+  marks.forEach(m=>addLine(m.price,'#77736b',m.text||'MARK'));
+ },[visibleData,position,pending,marks]);
+ const finish=(reason,candle)=>{
+  if(!position)return;
+  setPlaying(false);
+  const pnl=reason==='SL'?-12:reason==='TP'?Math.max(1,Math.round(12*rr*100)/100):0;
+  const record={id:position.id,side:position.side,result:reason,pnl,entry:position.entry,exit:reason==='SL'?position.sl:position.tp,time:candle.time,symbol,rr};
+  if(!closed.some(x=>x.id===record.id)){setClosed(v=>[record,...v]);trade?.(record)}
+  setPosition(null);setPending(null);setAnalysis(true);
+ };
+ const advance=()=>{
+  if(cursor>=maxCursor){setPlaying(false);return}
+  const next=history[start+cursor+1];setCursor(v=>v+1);
+  let active=position;
+  if(pending){
+   const touched=next.low<=pending.price&&next.high>=pending.price;
+   if(touched){active={...pending,id:'trade-'+next.time+'-'+pending.side,entry:pending.price,openedAt:next.time};setPosition(active);setPending(null)}
+  }
+  if(active){
+   const hitSL=active.side==='LONG'?next.low<=active.sl:next.high>=active.sl;
+   const hitTP=active.side==='LONG'?next.high>=active.tp:next.low<=active.tp;
+   if(hitSL)finish('SL',next);
+   else if(hitTP)finish('TP',next);
+  }
+ };
+ useEffect(()=>{if(!playing)return;const id=setInterval(advance,850/speed);return()=>clearInterval(id)},[playing,speed,cursor,position,pending,start,history]);
+ const submitOrder=side=>{
+  if(position||pending)return;
+  const sl=Number(slInput),tp=Number(tpInput);
+  if(!Number.isFinite(sl)||!Number.isFinite(tp)||sl<=0||tp<=0||sl===price||tp===price||((side==='LONG')&&(sl>=price||tp<=price))||((side==='SHORT')&&(sl<=price||tp>=price))){setNote('Проверь уровни: для Long SL ниже цены, TP выше; для Short — наоборот.');return}
+  const order={side,entry:price,sl,tp,id:'trade-'+Date.now()+'-'+side};
+  if(limitInput.trim()){
+   const limit=Number(limitInput);
+   if(!Number.isFinite(limit)||limit<=0){setNote('Укажи корректную цену отложенного ордера.');return}
+   setPending({...order,price:limit});setNote('Заявка ожидает первого касания цены. Воспроизведение не остановлено.');
+  }else{setPosition(order);setNote('Позиция открыта по текущей цене.')}
+ };
+ const seek=value=>{if(position||pending){setNote('Сначала закрой позицию или отмени отложенную заявку.');return}setPlaying(false);setCursor(value)};
+ const stepBack=()=>seek(Math.max(0,cursor-1));
+ const stepForward=()=>{setPlaying(false);advance()};
+ const restart=()=>{setPlaying(false);setPosition(null);setPending(null);setCursor(0);setClosed([]);setAnalysis(false)};
+ const drawLine=()=>{setDrawMode('line');setAnnotation('');setNote('Введи цену уровня и нажми «Добавить отметку».')};
+ const addMark=()=>{const p=Number(annotation);if(Number.isFinite(p)&&p>0){setMarks(v=>[...v,{price:p,text:'УРОВЕНЬ'}]);setAnnotation('');setDrawMode('none');setNote('Уровень добавлен на график.')}};
  const zoomIn=()=>chartRef.current?.timeScale().applyOptions({barSpacing:14});
  const zoomOut=()=>chartRef.current?.timeScale().applyOptions({barSpacing:6});
-
  return <section className="terminal-workspace">
-  <div className="terminal-topline"><div><span className="terminal-kicker">URXO / HISTORICAL SIMULATOR</span><h1>Торговый <em>терминал.</em></h1></div><div className="terminal-market-state"><i/> ИСТОРИЧЕСКИЙ РЕЖИМ</div></div>
+  <div className="terminal-topline"><div><span className="terminal-kicker">URXO / HISTORICAL TRAINING</span><h1>Торговая <em>тренировка.</em></h1></div><div className="terminal-market-state"><i/> БУДУЩИЕ СВЕЧИ СКРЫТЫ</div></div>
   <div className="terminal-main-layout">
-   <div className="terminal-chart-column">
-  <article className="terminal-chart-card">
-   <div className="terminal-chart-heading"><div><b>График цены</b><span> · {tf} · HISTORICAL DATA</span></div><div className="terminal-chart-tools"><small>МАСШТАБ</small><button aria-label="Уменьшить масштаб" onClick={zoomOut}>−</button><button aria-label="Увеличить масштаб" onClick={zoomIn}>+</button><button onClick={resetChart}>Сбросить</button></div></div>
-   <div className="terminal-chart terminal-tv-chart"><div ref={chartHost} className="terminal-chart-canvas"/><div className="terminal-chart-footer"><span>ИСТОРИЧЕСКИЕ ДАННЫЕ · ДЕМО</span><span>СВЕЧА {visibleEnd}</span></div></div>
-  </article>
+   <div className="terminal-chart-column"><article className="terminal-chart-card">
+    <div className="terminal-chart-heading"><div><b>{symbol}</b><span> · {tf} · ЛОКАЛЬНАЯ ДЕМО-ИСТОРИЯ</span></div><div className="terminal-chart-tools"><button onClick={zoomOut}>−</button><button onClick={zoomIn}>+</button><button onClick={()=>chartRef.current?.timeScale().fitContent()}>Сбросить</button></div></div>
+    <div className="terminal-chart terminal-tv-chart"><div ref={chartHost} className="terminal-chart-canvas"/><div className="terminal-chart-footer"><span>ПОКАЗАНО {visibleData.length} / {history.length} СВЕЧЕЙ</span><span>{new Date(current.time*1000).toISOString().slice(0,16).replace('T',' ') } UTC</span></div></div>
+    <div className="terminal-chart-bottom"><div><small>ТЕКУЩАЯ ЦЕНА</small><b>{fmt(price)}</b></div><div><small>БУДУЩЕЕ</small><b>СКРЫТО</b></div><div><small>ПОЗИЦИЯ В ИСТОРИИ</small><b>{Math.round(visibleEnd/history.length*100)}%</b></div></div>
+   </article>
+   <article className="terminal-playback">
+    <div className="terminal-playback-buttons"><button className="play-main" onClick={()=>setPlaying(v=>!v)} disabled={cursor>=maxCursor}>{playing?'Ⅱ Пауза':'▶ Воспроизвести'}</button><button onClick={stepBack} disabled={cursor===0}>← Назад</button><button onClick={stepForward} disabled={cursor>=maxCursor}>Вперёд →</button><button onClick={restart}>К началу</button></div>
+    <div className="terminal-speed">{SPEEDS.map(x=><button key={x} className={speed===x?'selected':''} onClick={()=>setSpeed(x)}>{x}x</button>)}</div>
+    <div className="terminal-scrubber"><input aria-label="Перемотка исторических свечей" type="range" min="0" max={maxCursor} value={cursor} onChange={e=>seek(Number(e.target.value))}/><div><span>НАЗАД</span><span>{cursor+1} / {maxCursor+1}</span><span>ВПЕРЁД</span></div></div>
+   </article>
    </div>
    <aside className="terminal-controls-column">
-  <div className="terminal-toolbar">
-   <div className="terminal-timeframes"><span>ИНТЕРВАЛ</span>{TIMEFRAMES.map(x=><button key={x} className={tf===x?'selected':''} onClick={()=>{setTf(x);setStep(0);setPlaying(false)}}>{x}</button>)}</div>
-   <div className="terminal-price"><small>ТЕКУЩАЯ ЦЕНА</small><b>{currentPrice.toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2})}</b></div>
-  </div>
-  <div className="terminal-playback">
-   <div className="terminal-playback-buttons"><button className="play-main" onClick={()=>setPlaying(v=>!v)}>{playing?'Ⅱ Пауза':'▶ Воспроизвести'}</button><button onClick={()=>{setPlaying(false);setStep(v=>v>=100?0:v+1)}}>Следующая свеча →</button></div>
-   <div className="terminal-speed">{SPEEDS.map(x=><button key={x} className={speed===x?'selected':''} onClick={()=>setSpeed(x)}>{x}x</button>)}</div>
-   <div className="terminal-scrubber"><input aria-label="Позиция исторического графика" type="range" min="0" max="100" value={step} onChange={e=>{setPlaying(false);setStep(+e.target.value)}}/><div><span>НАЧАЛО ИСТОРИИ</span><span>ТЕКУЩАЯ ПОЗИЦИЯ</span></div></div>
-  </div>
-  <div className="terminal-lower">
-   <article className="terminal-order-card">
-    <div className="terminal-card-heading"><div><span>ТОРГОВАЯ ПАНЕЛЬ</span><h2>{position?'Открытая позиция':'Новая сделка'}</h2></div><span className={position?'position-live':'position-idle'}>{position?'ПОЗИЦИЯ ОТКРЫТА':'ОЖИДАНИЕ'}</span></div>
-    {!position?<><div className="terminal-risk-row"><span>Take Profit</span><b className="green">+28 PTS</b></div><div className="terminal-risk-row"><span>Stop Loss</span><b className="red">−12 PTS</b></div><div className="terminal-order-buttons"><button className="terminal-long" onClick={()=>openPosition('LONG')}>Открыть Long ↗</button><button className="terminal-short" onClick={()=>openPosition('SHORT')}>Открыть Short ↘</button></div><p className="terminal-note">Выбери направление сделки. Результат можно зафиксировать по TP или SL.</p></>:<><div className="terminal-position-info"><div><small>НАПРАВЛЕНИЕ</small><b className={position.side==='LONG'?'green':'red'}>{position.side}</b></div><div><small>ЦЕНА ВХОДА</small><b>{entry.toLocaleString('ru-RU')}</b></div><div><small>TAKE PROFIT</small><b className="green">{tp.toLocaleString('ru-RU')}</b></div><div><small>STOP LOSS</small><b className="red">{sl.toLocaleString('ru-RU')}</b></div></div><div className="terminal-order-buttons"><button className="terminal-long" onClick={()=>closePosition('TP')}>Закрыть по Take Profit</button><button className="terminal-short" onClick={()=>closePosition('SL')}>Закрыть по Stop Loss</button></div><p className="terminal-note">Закрытие сделки изменит тренировочный баланс.</p></>}
-   </article>
-   <article className="terminal-balance-card"><span>ТРЕНИРОВОЧНЫЙ БАЛАНС</span><strong>{balance.toLocaleString('ru-RU')} <small>PTS</small></strong><div className="terminal-balance-divider"/><div><span>Take Profit</span><b className="green">+28 PTS</b></div><div><span>Stop Loss</span><b className="red">−12 PTS</b></div><p>Только виртуальные очки. Реальные деньги не используются.</p></article>
-  </div>
+    <div className="terminal-toolbar"><div className="terminal-timeframes"><span>ТАЙМФРЕЙМ</span>{TIMEFRAMES.map(x=><button key={x} className={tf===x?'selected':''} onClick={()=>{setTf(x);setPlaying(false)}}>{x}</button>)}</div><div className="terminal-price"><small>ИНСТРУМЕНТ</small><select value={symbol} onChange={e=>setSymbol?.(e.target.value)}><option>EUR/USD</option><option>XAU/USD</option><option>NAS100</option></select></div></div>
+    <article className="terminal-order-card"><div className="terminal-card-heading"><div><span>ТОРГОВАЯ ПАНЕЛЬ</span><h2>{position?'Открытая позиция':pending?'Отложенный ордер':'Новый ордер'}</h2></div><span className={position?'position-live':'position-idle'}>{position?'В РЫНКЕ':pending?'ОЖИДАЕТ':'ГОТОВ'}</span></div>
+     <label className="terminal-field">Stop Loss<input type="number" step="any" value={slInput} onChange={e=>setSlInput(e.target.value)} placeholder={fmt(price-(symbol==='EUR/USD'?.001:10))}/></label>
+     <label className="terminal-field">Take Profit<input type="number" step="any" value={tpInput} onChange={e=>setTpInput(e.target.value)} placeholder={fmt(price+(symbol==='EUR/USD'?.002:20))}/></label>
+     <label className="terminal-field">Цена отложенного входа <input type="number" step="any" value={limitInput} onChange={e=>setLimitInput(e.target.value)} placeholder="Пусто = рыночный ордер"/></label>
+     <div className="terminal-order-buttons"><button className="terminal-long" disabled={!!position||!!pending} onClick={()=>submitOrder('LONG')}>Long ↗</button><button className="terminal-short" disabled={!!position||!!pending} onClick={()=>submitOrder('SHORT')}>Short ↘</button></div>
+     {position&&<div className="terminal-position-info"><div><small>ВХОД</small><b>{fmt(position.entry)}</b></div><div><small>R:R</small><b>1 : {rr.toFixed(2)}</b></div><div><small>SL</small><b className="red">{fmt(position.sl)}</b></div><div><small>TP</small><b className="green">{fmt(position.tp)}</b></div><button className="terminal-cancel" onClick={()=>{setPosition(null);setNote('Позиция закрыта вручную без начисления очков.')}}>Закрыть вручную</button></div>}
+     {pending&&<div className="terminal-pending"><b>{pending.side} LIMIT · {fmt(pending.price)}</b><button onClick={()=>{setPending(null);setNote('Отложенная заявка отменена.')}}>Отменить заявку</button></div>}
+     <p className="terminal-note">{note||'Ордер исполнится по правилам исторических OHLC-свечей. При касании SL и TP в одной свече приоритет у SL.'}</p>
+    </article>
+    <article className="terminal-order-card"><div className="terminal-card-heading"><div><span>РАЗМЕТКА ГРАФИКА</span><h2>Инструменты</h2></div></div>
+     <div className="terminal-draw-tools"><button onClick={drawLine}>＋ Уровень</button><button onClick={()=>{setAnnotation('');setDrawMode('text');setNote('Добавь текстовую заметку к текущей цене.')}}>Текст</button><button onClick={()=>{setMarks([]);setNote('Разметка очищена.')}}>Очистить</button></div>
+     {drawMode==='line'&&<div className="terminal-annotation"><input type="number" value={annotation} onChange={e=>setAnnotation(e.target.value)} placeholder="Цена уровня"/><button onClick={addMark}>Добавить отметку</button></div>}
+     {drawMode==='text'&&<div className="terminal-annotation"><input value={annotation} onChange={e=>setAnnotation(e.target.value)} placeholder="Текст заметки"/><button onClick={()=>{if(annotation.trim()){setMarks(v=>[...v,{price,text:annotation.trim()}]);setAnnotation('');setDrawMode('none');setNote('Текстовая заметка добавлена.')}}}>Добавить текст</button></div>}
+     <p className="terminal-note">Уровни отображаются горизонтальными линиями. Будущее не раскрывается.</p>
+    </article>
+    <article className="terminal-balance-card"><span>ТРЕНИРОВОЧНЫЙ БАЛАНС</span><strong>{fmt(balance)} <small>PTS</small></strong><div className="terminal-balance-divider"/><div><span>Закрыто сделок</span><b>{closed.length}</b></div><div><span>Последний результат</span><b className={closed[0]?.pnl>0?'green':closed[0]?.pnl<0?'red':''}>{closed.length?(closed[0].pnl>0?'+':'')+closed[0].pnl+' PTS':'—'}</b></div><p>Стартовый счёт — 100 очков. Начисление рассчитывается по R:R; один идентификатор сделки засчитывается только один раз.</p></article>
+    {analysis&&closed.length>0&&<article className="terminal-order-card"><div className="terminal-card-heading"><div><span>РАЗБОР СДЕЛКИ</span><h2>Результат</h2></div></div><p className="terminal-note">Последняя сделка: {closed[0].side} · {closed[0].result} · {closed[0].pnl>0?'+':''}{closed[0].pnl} PTS. Исторический график и текущая разметка сохранены в этой сессии.</p><button className="terminal-cancel" onClick={()=>setAnalysis(false)}>Скрыть анализ</button></article>}
    </aside>
-  </div> </section>;
+  </div>
+ </section>;
 }

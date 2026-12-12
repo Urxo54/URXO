@@ -356,3 +356,8 @@
 .terminal-chart-tools small{font:8px 'DM Mono';letter-spacing:.08em;color:var(--muted);margin-right:4px}
 .terminal-chart-tools button{min-width:29px;height:27px;padding:0 8px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:var(--ink);font-size:12px}
 .terminal-chart-tools button:hover{border-color:var(--orange);color:var(--orange)}
+
+.terminal-tv-chart .terminal-chart-canvas{width:100%;height:420px;touch-action:pan-y}
+.terminal-tv-chart .terminal-chart-footer{margin-top:0}
+.terminal-chart-tools button{cursor:pointer}
+@media(max-width:650px){.terminal-tv-chart .terminal-chart-canvas{height:320px}}

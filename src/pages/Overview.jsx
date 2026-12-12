@@ -3,16 +3,16 @@ export default function Overview({balance,go}){
   return <section className="hero">
     <div>
       <label>ТРЕНИРУЙСЯ НА ИСТОРИИ</label>
-      <h1>Отрабатывай реальный рынок <em>без риска</em> депозита.</h1>
-      <p>Торгуй на исторических котировках, проверяй стратегию и получай очки за результат. Никаких реальных денег — только практика.</p>
+      <h1>Отрабатывай рыночную логику <em>без риска</em> депозита.</h1>
+      <p>Открывай историю по одной OHLC-свече. Будущее скрыто, сделки исполняются по касанию уровней. Пока используются временные локальные данные.</p>
       <button className="primary" data-tour="tour-start" onClick={go}>Открыть симулятор →</button>
     </div>
     <article className="card" data-tour="tour-balance">
       <label>ТВОЙ БАЛАНС</label>
       <h2>{balance.toLocaleString('ru-RU')} <small>PTS</small></h2>
       <hr/>
-      <p>Take Profit <b className="green">+28 PTS</b></p>
-      <p>Stop Loss <b className="red">−12 PTS</b></p>
+      <p>Стартовый счёт <b className="green">100 PTS</b></p>
+      <p>Результат TP <b className="green">По R:R</b></p>
     </article>
   </section>;
 }

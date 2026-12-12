@@ -45,6 +45,7 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
  const [startIndex,setStartIndex]=useState(()=>Math.floor(history.length*.35));
  const [cursor,setCursor]=useState(0),[slInput,setSlInput]=useState(''),[tpInput,setTpInput]=useState(''),[limitInput,setLimitInput]=useState('');
  const [closed,setClosed]=useState([]);
+ useEffect(()=>{drawModeRef.current=drawMode;annotationRef.current=annotation},[drawMode,annotation]);
  const start=Math.max(2,Math.min(history.length-3,startIndex));
  const visibleEnd=Math.min(history.length,start+cursor+1);
  const visibleData=history.slice(0,visibleEnd);
@@ -65,6 +66,8 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
   const chart=createChart(chartHost.current,{width:chartHost.current.clientWidth,height:560,layout:{background:{type:ColorType.Solid,color:'#FAF9F5'},textColor:'#77736b',fontFamily:'DM Sans, Arial, sans-serif'},grid:{vertLines:{color:'rgba(26,25,23,.055)'},horzLines:{color:'rgba(26,25,23,.055)'}},crosshair:{mode:CrosshairMode.Normal,vertLine:{color:'#D94318',width:1,style:2,labelBackgroundColor:'#D94318'},horzLine:{color:'#D94318',width:1,style:2,labelBackgroundColor:'#D94318'}},rightPriceScale:{borderColor:'rgba(26,25,23,.15)',scaleMargins:{top:.15,bottom:.15}},timeScale:{borderColor:'rgba(26,25,23,.15)',timeVisible:true,secondsVisible:false,rightOffset:14,barSpacing:9},handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:true},handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:{time:true,price:true},axisDoubleClickReset:true}});
   const series=chart.addSeries(CandlestickSeries,{upColor:'#0E8A55',downColor:'#D94318',borderUpColor:'#0E8A55',borderDownColor:'#D94318',wickUpColor:'#0E8A55',wickDownColor:'#D94318'});
   chartRef.current=chart;candleRef.current=series;
+  const onChartClick=param=>{if(!param?.point)return;const mode=drawModeRef.current;if(mode==='none')return;const p=series.coordinateToPrice(param.point.y);if(!Number.isFinite(p))return;if(mode==='line'){setMarks(v=>[...v,{price:p,text:'УРОВЕНЬ'}]);setDrawMode('none');setNote('Горизонтальный уровень добавлен.')}else if(mode==='rectangle'){if(zoneAnchorRef.current==null){zoneAnchorRef.current=p;setNote('Первая граница отмечена. Кликни по графику второй раз, чтобы задать вторую границу.')}else{const first=zoneAnchorRef.current;zoneAnchorRef.current=null;setZones(v=>[...v,{high:Math.max(first,p),low:Math.min(first,p)}]);setDrawMode('none');setNote('Прямоугольная ценовая зона добавлена.')}}else if(mode==='text'){const label=annotationRef.current.trim()||'Заметка';setMarks(v=>[...v,{price:p,text:label}]);setDrawMode('none');setNote('Текстовая пометка добавлена на выбранном уровне.')}};
+  chart.subscribeClick(onChartClick);
   const resize=()=>chart.applyOptions({width:chartHost.current?.clientWidth||chartHost.current.clientWidth});
   const observer=new ResizeObserver(resize);observer.observe(chartHost.current);
   return()=>{observer.disconnect();chart.unsubscribeClick(onChartClick);chart.remove();chartRef.current=null;candleRef.current=null;priceLines.current=[]};

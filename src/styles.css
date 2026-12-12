@@ -60,3 +60,32 @@
 .layout:has(.sidebar.collapsed) main{padding-left:140px}
 @media(max-width:850px){.sidebar{left:10px;top:10px;bottom:10px}.sidebar.expanded{width:278px}.sidebar.collapsed{width:72px}.layout main,.layout:has(.sidebar.collapsed) main{padding:20px 18px 45px 105px}}
 @media(max-width:580px){.sidebar.expanded{width:250px}.layout main,.layout:has(.sidebar.collapsed) main{padding-left:88px}.sidebar.collapsed{width:64px}}
+
+
+/* Hover lens / magnetic dock interaction inspired by the reference video */
+.sidebar.collapsed{width:64px;overflow:visible;transition:width .38s cubic-bezier(.2,.8,.2,1),box-shadow .3s}
+.sidebar.collapsed .sidebar-rail{display:none}
+.sidebar.collapsed:hover{width:292px;box-shadow:0 28px 80px rgba(4,12,30,.46),inset 0 1px 0 rgba(255,255,255,.2)}
+.sidebar.collapsed:hover .sidebar-main{align-items:stretch;padding-left:5px;padding-right:5px}
+.sidebar.collapsed:hover .sidebar-heading{width:auto;justify-content:flex-start;padding:0 5px}
+.sidebar.collapsed:hover .brand-copy,.sidebar.collapsed:hover .search,.sidebar.collapsed:hover .sidebar-nav span,.sidebar.collapsed:hover .sidebar-projects,.sidebar.collapsed:hover .sidebar-plan,.sidebar.collapsed:hover .profile span{display:flex}
+.sidebar.collapsed:hover .search{display:flex}
+.sidebar.collapsed:hover .sidebar-nav{width:auto;margin-top:4px}
+.sidebar.collapsed:hover .sidebar-nav button{justify-content:flex-start;padding:0 11px}
+.sidebar.collapsed:hover .sidebar-nav i{display:block}
+.sidebar.collapsed:hover .sidebar-bottom{width:auto}
+.sidebar.collapsed:hover .profile{justify-content:flex-start}
+.sidebar.collapsed:hover .sidebar-rail{display:flex}
+.sidebar-nav button{position:relative;transform-origin:left center;transition:transform .22s cubic-bezier(.2,.8,.2,1),background .2s,color .2s,box-shadow .2s}
+.sidebar-nav button:hover{z-index:2;transform:translateX(5px) scale(1.055);background:linear-gradient(100deg,#fff,#e5f0ff);color:#18375e;box-shadow:0 7px 22px #07152c50}
+.sidebar-nav button:hover svg{transform:scale(1.18)}
+.sidebar-nav button svg{transition:transform .22s cubic-bezier(.2,.8,.2,1)}
+.sidebar-nav button:has(+button:hover){transform:translateX(2px) scale(1.025)}
+.sidebar-nav button:hover+button{transform:translateX(2px) scale(1.025)}
+.sidebar-rail button{transition:transform .22s cubic-bezier(.2,.8,.2,1),background .2s,box-shadow .2s}
+.sidebar-rail button:hover{transform:scale(1.22);background:#fff;box-shadow:0 5px 15px #29466b30}
+.sidebar.collapsed:hover .sidebar-toggle{transform:rotate(180deg)}
+.layout:has(.sidebar.collapsed:hover) main{padding-left:345px}
+@media(max-width:850px){.sidebar.collapsed:hover{width:260px}.layout:has(.sidebar.collapsed:hover) main{padding-left:290px}}
+@media(max-width:580px){.sidebar.collapsed:hover{width:245px}.layout:has(.sidebar.collapsed:hover) main{padding-left:270px}}
+@media(prefers-reduced-motion:reduce){.sidebar,.sidebar-nav button,.sidebar-rail button{transition:none!important}}

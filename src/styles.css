@@ -399,3 +399,20 @@
   .terminal-controls-column,.terminal-controls-column .terminal-lower{grid-template-columns:1fr}
   .terminal-controls-column .terminal-lower{grid-column:auto}
 }
+
+/* OHLC training controls */
+.terminal-chart-canvas{height:560px;min-height:360px}
+.terminal-chart-bottom{display:flex;justify-content:space-between;gap:12px;padding:12px 2px 2px;border-top:1px solid var(--line)}
+.terminal-chart-bottom>div{display:flex;flex-direction:column;gap:5px}
+.terminal-chart-bottom small{font:8px 'DM Mono';letter-spacing:.1em;color:var(--muted)}
+.terminal-chart-bottom b{font:700 12px 'DM Mono'}
+.terminal-field{display:flex;flex-direction:column;gap:6px;margin:10px 0;color:var(--muted);font-size:11px}
+.terminal-field input,.terminal-annotation input{width:100%;min-width:0;padding:10px;border:1px solid var(--line);border-radius:7px;background:var(--paper);color:var(--ink);font:12px 'DM Mono'}
+.terminal-order-buttons button:disabled,.terminal-playback button:disabled{opacity:.4;cursor:not-allowed}
+.terminal-draw-tools,.terminal-annotation{display:flex;gap:7px;flex-wrap:wrap}
+.terminal-draw-tools button,.terminal-annotation button,.terminal-pending button,.terminal-cancel{border:1px solid var(--line);border-radius:7px;background:var(--paper);padding:9px 10px;font-size:10px}
+.terminal-annotation{margin-top:10px}
+.terminal-annotation input{flex:1}
+.terminal-pending{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;font:11px 'DM Mono'}
+.terminal-pending b{color:#B47B16}
+@media(max-width:650px){.terminal-chart-canvas{height:360px}.terminal-chart-bottom{flex-wrap:wrap}}

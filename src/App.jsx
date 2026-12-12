@@ -15,6 +15,12 @@ const tourSteps=[
 ];
 function GuidedTour({index,onNext,onSkip}){
  const step=tourSteps[index],[pos,setPos]=useState(null);
+ useEffect(()=>{
+  const el=document.querySelector('[data-tour="'+step.target+'"]');
+  if(!el)return;
+  el.classList.add('tour-highlight');
+  return()=>el.classList.remove('tour-highlight');
+ },[step.target]);
  useEffect(()=>{const update=()=>{const el=document.querySelector('[data-tour="'+step.target+'"]');if(!el){setPos({top:window.innerHeight/2-80,left:window.innerWidth/2-160});return}const r=el.getBoundingClientRect();setPos({top:Math.min(window.innerHeight-205,Math.max(14,r.bottom+14)),left:Math.min(window.innerWidth-340,Math.max(82,r.left))})};const timer=setTimeout(update,120);window.addEventListener('resize',update);window.addEventListener('scroll',update,true);return()=>{clearTimeout(timer);window.removeEventListener('resize',update);window.removeEventListener('scroll',update,true)}},[step,index]);
  useEffect(()=>{document.querySelector('[data-tour="'+step.target+'"]')?.scrollIntoView?.({behavior:'smooth',block:'nearest',inline:'nearest'})},[step]);
  return <div className="tour-layer"><div className="tour-dim"/>{pos&&<div className="tour-tip" style={{top:pos.top,left:pos.left}}><div className="tour-tip-arrow"/><div className="tour-progress">ЗНАКОМСТВО С URXO · {index+1}/{tourSteps.length}</div><h3>{step.title}</h3><p>{step.text}</p><div className="tour-actions"><button className="tour-skip" onClick={onSkip}>Пропустить</button><button className="primary" onClick={onNext}>{index===tourSteps.length-1?'Завершить':'Далее →'}</button></div></div>}</div>

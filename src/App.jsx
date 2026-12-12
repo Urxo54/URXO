@@ -1,5 +1,4 @@
-import React,{useEffect,useState}from'react';import{Home,ChartCandlestick,Archive,ChartNoAxesCombined,ChevronRight,Search,UserRound}from'lucide-react';
-const nav=[['Обзор',Home],['Терминал',ChartCandlestick],['Архив 2017–2024',Archive],['Аналитика',ChartNoAxesCombined]];
+import React,{useEffect,useState} from 'react';
 import Sidebar from './components/Sidebar.jsx';
 import Overview from './pages/Overview.jsx';
 import Terminal from './pages/Terminal.jsx';

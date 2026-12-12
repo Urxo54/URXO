@@ -1,24 +1,4 @@
 import React from 'react';
-import {Home,Archive,ChartNoAxesCombined,UserRound} from 'lucide-react';
-
+import {Home,Archive,ChartNoAxesCombined,UserRound,Settings} from 'lucide-react';
 const nav=[['Обзор',Home],['Архив 2017–2024',Archive],['Аналитика',ChartNoAxesCombined]];
-
-export default function Sidebar({page,setPage,balance}){
-  return <aside className="sidebar collapsed">
-    <div className="sidebar-main">
-      <div className="sidebar-heading">
-        <div className="brand-mark">U</div>
-      </div>
-      <nav className="sidebar-nav">
-        {nav.map(([name,Icon])=><button key={name} title={name} aria-label={name} className={page===name?'active':''} onClick={()=>setPage(name)}>
-          <Icon size={18}/>
-        </button>)}
-      </nav>
-      <div className="sidebar-bottom">
-        <div className="profile" title={`Трейдер · ${balance.toLocaleString('ru-RU')} PTS`}>
-          <i><UserRound size={17}/></i>
-        </div>
-      </div>
-    </div>
-  </aside>
-}
+export default function Sidebar({page,setPage,balance,onProfile,onSettings}){return <aside className="sidebar collapsed"><div className="sidebar-main"><div className="sidebar-heading"><div className="brand-mark">U</div></div><nav className="sidebar-nav">{nav.map(([name,Icon])=><button key={name} title={name} aria-label={name} className={page===name?'active':''} onClick={()=>setPage(name)}><Icon size={18}/></button>)}</nav><div className="sidebar-bottom"><button className={'sidebar-bottom-action '+(page==='Настройки'?'active':'')} title="Настройки" aria-label="Настройки" onClick={onSettings}><Settings size={17}/></button><button className={'profile '+(page==='Мой профиль'?'active':'')} title={`Мой профиль · ${balance.toLocaleString('ru-RU')} PTS`} aria-label="Мой профиль" onClick={onProfile}><i><UserRound size={17}/></i></button></div></div></aside>}

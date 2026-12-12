@@ -121,6 +121,7 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
  const addZone=()=>{const parts=annotation.split(',').map(Number);const a=parts[0],b=parts[1];if(Number.isFinite(a)&&Number.isFinite(b)&&a>0&&b>0&&a!==b){setZones(v=>[...v,{high:Math.max(a,b),low:Math.min(a,b)}]);setAnnotation('');setDrawMode('none');setNote('Ценовая зона добавлена на график.')}};
  const zoomIn=()=>chartRef.current?.timeScale().applyOptions({barSpacing:14});
  const zoomOut=()=>chartRef.current?.timeScale().applyOptions({barSpacing:6});
+ const resetView=()=>{if(visibleData.length)chartRef.current?.timeScale().setVisibleLogicalRange({from:Math.max(0,visibleData.length-120),to:visibleData.length+14})};
  return <section className="terminal-workspace">
   <div className="terminal-topline"><div><span className="terminal-kicker">URXO / HISTORICAL TRAINING</span><h1>Торговая <em>тренировка.</em></h1></div><div className="terminal-market-state"><i/> БУДУЩИЕ СВЕЧИ СКРЫТЫ</div></div>
   <div className="terminal-main-layout">

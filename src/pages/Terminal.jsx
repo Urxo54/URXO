@@ -12,7 +12,7 @@ function makeBaseHistory(symbol){
  const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
  let price=symbol==='EUR/USD'?1.085:symbol==='XAU/USD'?2050:17500;
  const out=[];let time=Date.UTC(2018,0,1)/1000;
- for(let i=0;i<12000;i++){
+ for(let i=0;i<52000;i++){
   const volatility=symbol==='EUR/USD'?.00075:symbol==='XAU/USD'?2.8:24;
   const open=price, drift=(rand()-.49)*volatility*2.8+Math.sin(i/115)*volatility*.18;
   const close=Math.max(.0001,open+drift),high=Math.max(open,close)+rand()*volatility*.8,low=Math.min(open,close)-rand()*volatility*.8;
@@ -72,7 +72,7 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
  useEffect(()=>{
   if(!candleRef.current||!chartRef.current||!visibleData.length)return;
   clearLines();candleRef.current.setData(visibleData);
-  if(cursor===0)chartRef.current.timeScale().fitContent();else chartRef.current.timeScale().scrollToRealTime();
+  if(cursor===0)chartRef.current.timeScale().setVisibleLogicalRange({from:Math.max(0,visibleData.length-120),to:visibleData.length+14});else chartRef.current.timeScale().scrollToRealTime();
   if(position){addLine(position.entry,'#1A1917','ENTRY');addLine(position.sl,'#D94318','SL');addLine(position.tp,'#0E8A55','TP')}
   if(pending)addLine(pending.price,'#D18B18','LIMIT');
   marks.forEach(m=>addLine(m.price,'#77736b',m.text||'MARK'));
@@ -91,7 +91,7 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
   let active=position;
   if(pending){
    const touched=next.low<=pending.price&&next.high>=pending.price;
-   if(touched){active={...pending,id:'trade-'+next.time+'-'+pending.side,entry:pending.price,openedAt:next.time};setPosition(active);setPending(null)}
+   if(touched){active={...pending,entry:pending.price,openedAt:next.time};setPosition(active);setPending(null)}
   }
   if(active){
    const hitSL=active.side==='LONG'?next.low<=active.sl:next.high>=active.sl;
@@ -105,7 +105,7 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
   if(position||pending)return;
   const sl=Number(slInput),tp=Number(tpInput);
   if(!Number.isFinite(sl)||!Number.isFinite(tp)||sl<=0||tp<=0||sl===price||tp===price||((side==='LONG')&&(sl>=price||tp<=price))||((side==='SHORT')&&(sl<=price||tp>=price))){setNote('Проверь уровни: для Long SL ниже цены, TP выше; для Short — наоборот.');return}
-  const order={side,entry:price,sl,tp,id:'trade-'+Date.now()+'-'+side};
+  const order={side,entry:price,sl,tp,id:'trade-'+current.time+'-'+side+'-'+price+'-'+sl+'-'+tp};
   if(limitInput.trim()){
    const limit=Number(limitInput);
    if(!Number.isFinite(limit)||limit<=0){setNote('Укажи корректную цену отложенного ордера.');return}
@@ -125,7 +125,7 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
   <div className="terminal-topline"><div><span className="terminal-kicker">URXO / HISTORICAL TRAINING</span><h1>Торговая <em>тренировка.</em></h1></div><div className="terminal-market-state"><i/> БУДУЩИЕ СВЕЧИ СКРЫТЫ</div></div>
   <div className="terminal-main-layout">
    <div className="terminal-chart-column"><article className="terminal-chart-card">
-    <div className="terminal-chart-heading"><div><b>{symbol}</b><span> · {tf} · ЛОКАЛЬНАЯ ДЕМО-ИСТОРИЯ</span></div><div className="terminal-chart-tools"><button onClick={zoomOut}>−</button><button onClick={zoomIn}>+</button><button onClick={()=>chartRef.current?.timeScale().fitContent()}>Сбросить</button></div></div>
+    <div className="terminal-chart-heading"><div><b>{symbol}</b><span> · {tf} · ЛОКАЛЬНАЯ ДЕМО-ИСТОРИЯ</span></div><div className="terminal-chart-tools"><button onClick={zoomOut}>−</button><button onClick={zoomIn}>+</button><button onClick={resetView}>Сбросить</button></div></div>
     <div className="terminal-chart terminal-tv-chart"><div ref={chartHost} className="terminal-chart-canvas terminal-chart-stage">{zones.map((z,i)=>{const a=candleRef.current?.priceToCoordinate(z.high),b=candleRef.current?.priceToCoordinate(z.low);if(a==null||b==null)return null;return <div key={i} className="terminal-zone-overlay" style={{top:Math.min(a,b),height:Math.max(2,Math.abs(b-a))}}/>})}</div><div className="terminal-chart-footer"><span>ПОКАЗАНО {visibleData.length} / {history.length} СВЕЧЕЙ</span><span>{new Date(current.time*1000).toISOString().slice(0,16).replace('T',' ') } UTC</span></div></div>
     <div className="terminal-chart-bottom"><div><small>ТЕКУЩАЯ ЦЕНА</small><b>{fmt(price)}</b></div><div><small>БУДУЩЕЕ</small><b>СКРЫТО</b></div><div><small>ПОЗИЦИЯ В ИСТОРИИ</small><b>{Math.round(visibleEnd/history.length*100)}%</b></div></div>
    </article>
@@ -150,7 +150,7 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
      <div className="terminal-draw-tools"><button onClick={drawLine}>＋ Уровень</button><button onClick={()=>{setAnnotation('');setDrawMode('rectangle');setNote('Введи верхнюю и нижнюю границу зоны через запятую.')}}>Прямоугольник</button><button onClick={()=>{setAnnotation('');setDrawMode('text');setNote('Добавь текстовую заметку к текущей цене.')}}>Текст</button><button onClick={()=>{setMarks([]);setNote('Разметка очищена.')}}>Очистить</button></div>
      {drawMode==='line'&&<div className="terminal-annotation"><input type="number" value={annotation} onChange={e=>setAnnotation(e.target.value)} placeholder="Цена уровня"/><button onClick={addMark}>Добавить отметку</button></div>}
      {drawMode==='text'&&<div className="terminal-annotation"><input value={annotation} onChange={e=>setAnnotation(e.target.value)} placeholder="Текст заметки"/><button onClick={()=>{if(annotation.trim()){setMarks(v=>[...v,{price,text:annotation.trim()}]);setAnnotation('');setDrawMode('none');setNote('Текстовая заметка добавлена.')}}}>Добавить текст</button></div>}{drawMode==='rectangle'&&<div className="terminal-annotation"><input value={annotation} onChange={e=>setAnnotation(e.target.value)} placeholder="Верхняя цена, нижняя цена"/><button onClick={addZone}>Добавить зону</button></div>}
-     <p className="terminal-note">Уровни отображаются горизонтальными линиями. Будущее не раскрывается.</p>
+     <p className="terminal-note">Линии, ценовые зоны и текстовые пометки сохраняются в рамках текущей тренировки.</p>
     </article>
     <article className="terminal-balance-card"><span>ТРЕНИРОВОЧНЫЙ БАЛАНС</span><strong>{fmt(balance)} <small>PTS</small></strong><div className="terminal-balance-divider"/><div><span>Закрыто сделок</span><b>{closed.length}</b></div><div><span>Последний результат</span><b className={closed[0]?.pnl>0?'green':closed[0]?.pnl<0?'red':''}>{closed.length?(closed[0].pnl>0?'+':'')+closed[0].pnl+' PTS':'—'}</b></div><p>Стартовый счёт — 100 очков. Начисление рассчитывается по R:R; один идентификатор сделки засчитывается только один раз.</p></article>
     {analysis&&closed.length>0&&<article className="terminal-order-card"><div className="terminal-card-heading"><div><span>РАЗБОР СДЕЛКИ</span><h2>Результат</h2></div></div><p className="terminal-note">Последняя сделка: {closed[0].side} · {closed[0].result} · {closed[0].pnl>0?'+':''}{closed[0].pnl} PTS. Исторический график и текущая разметка сохранены в этой сессии.</p><button className="terminal-cancel" onClick={()=>setAnalysis(false)}>Скрыть анализ</button></article>}

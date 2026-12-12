@@ -156,6 +156,121 @@ btnEnter.style.cssText = 'margin-top:28px;padding:16px 36px;background:#1A1917;c
 s9.appendChild(btnEnter);
 intro.append(s1, s2, s3, s4, s5, s8, s9);
 
+for (let i = 0; i < 8; i++) {
+let a = i / 8 * 6.28, d = c('div', 'dot');
+d.style.left = 130 + Math.cos(a) * 105 + 'px';
+d.style.top = 130 + Math.sin(a) * 105 + 'px';
+orb.appendChild(d);
+}
+for (let i = 0; i <= 32; i++) {
+let t = c('div');
+t.style.cssText = 'width:1px;background:' + (i % 4 ? 'rgba(26,25,23,.14);height:8px' : 'rgba(26,25,23,.42);height:16px');
+tks.appendChild(t);
+}
+let cCount = 0, lastP = 185, shiftX = 0, targShiftX = 0;
+function nextMove() {
+let r = Math.random();
+if (r < 0.25) return (Math.random() - 0.5) * 20;
+if (r < 0.75) return (Math.random() - 0.45) * 56;
+return (Math.random() > 0.38 ? -1 : 1) * (58 + Math.random() * 42);
+}
+function addCandle(openP, closeP) {
+let el = c('div', 'cnd');
+el.style.left = (cCount * 28) + 'px';
+el.style.transformOrigin = 'center ' + openP + 'px';
+let up = closeP <= openP, col = up ? '#0E8A55' : '#D63D1A';
+let wTop = 6 + Math.random() * 24, wBot = 6 + Math.random() * 24;
+let h = Math.max(15, Math.min(openP, closeP) - wTop);
+let l = Math.min(325, Math.max(openP, closeP) + wBot);
+let wk = c('div', 'wick'); wk.style.cssText = 'background:' + col + ';top:' + h + 'px;height:' + Math.max(10, l - h) + 'px';
+let bd = c('div', 'body'); bd.style.cssText = 'background:' + col + ';top:' + Math.min(openP, closeP) + 'px;height:' + Math.max(4, Math.abs(closeP - openP)) + 'px';
+el.append(wk, bd); track.appendChild(el);
+requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('vis')));
+cCount++;
+if (cCount > 17) targShiftX -= 28;
+if (track.children.length > 26) track.removeChild(track.firstChild);
+}
+let curP = 14, glideRaf = 0;
+const startMs = Date.UTC(2017, 5, 8), endMs = Date.UTC(2024, 11, 25);
+function posToDate(pct) {
+let ratio = Math.max(0, Math.min(1, (pct - 14) / 70));
+let d = new Date(startMs + ratio * (endMs - startMs));
+return d.getUTCFullYear() + '.' + String(d.getUTCMonth() + 1).padStart(2, '0') + '.' + String(d.getUTCDate()).padStart(2, '0');
+}
+function glideSlider(toPct, ms) {
+if (glideRaf) cancelAnimationFrame(glideRaf);
+let fromPct = curP, t0 = performance.now();
+function step(now) {
+let p = Math.min(1, (now - t0) / ms);
+let ease = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+curP = fromPct + (toPct - fromPct) * ease;
+thm.style.left = cur.style.left = curP + '%';
+dt.textContent = posToDate(curP);
+if (p < 1) glideRaf = requestAnimationFrame(step);
+}
+glideRaf = requestAnimationFrame(step);
+}
+function countTo(from, to, ms) {
+let t0 = performance.now();
+function step(now) {
+let p = Math.min(1, (now - t0) / ms);
+let ease = 1 - Math.pow(1 - p, 3);
+let val = Math.round(from + (to - from) * ease);
+bal.textContent = val.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+if (p < 1) requestAnimationFrame(step);
+}
+requestAnimationFrame(step);
+}
+(function lp() {
+if (Math.abs(targShiftX - shiftX) > 0.05) {
+shiftX += (targShiftX - shiftX) * 0.25;
+track.style.transform = 'translate3d(' + shiftX + 'px,0,0)';
+}
+requestAnimationFrame(lp);
+})();
+let timers = [], candleInt = 0;
+function startIntro() {
+timers.forEach(clearTimeout); timers = [];
+clearInterval(candleInt);
+intro.classList.remove('hidden');
+orb.style.transform = 'none';
+prt.style.transform = 'scale(0.2)'; prt.style.opacity = '1';
+track.innerHTML = ''; cCount = 0; lastP = 185; shiftX = 0; targShiftX = 0;
+track.style.transform = 'translate3d(0,0,0)';
+for (let i = 0; i < 16; i++) {
+let nextP = Math.max(55, Math.min(285, lastP + nextMove()));
+addCandle(lastP, nextP); lastP = nextP;
+}
+candleInt = setInterval(() => {
+let nextP = Math.max(55, Math.min(285, lastP + nextMove()));
+addCandle(lastP, nextP); lastP = nextP;
+}, 65);
+curP = 14; thm.style.left = cur.style.left = '14%'; dt.textContent = '2017.06.08';
+bal.textContent = '5 267';
+t1.className = 'trd'; t2.className = 'trd';
+p1.className = 'fly m'; p2.className = 'fly m';
+const go = id => document.querySelectorAll('.sc').forEach(e => e.classList.toggle('on', e.id === id));
+const at = (ms, fn) => timers.push(setTimeout(fn, ms));
+go('s1');
+at(400, () => { orb.style.transform = 'rotate(160deg) scale(1.2)'; prt.style.transform = 'scale(46)'; });
+at(750, () => { prt.style.opacity = '0'; go('s2'); });
+at(3200, () => go('s3'));
+at(3400, () => glideSlider(84, 850));
+at(4400, () => glideSlider(14, 850));
+at(5500, () => go('s4'));
+at(5650, () => { t1.classList.add('show'); p1.classList.add('go'); });
+at(5850, () => { countTo(5267, 5295, 420); wBal.classList.add('hit-up'); });
+at(6250, () => wBal.classList.remove('hit-up'));
+at(6550, () => { t1.className = 'trd down'; t2.classList.add('show'); p2.classList.add('go'); });
+at(6750, () => { countTo(5295, 5283, 400); wBal.classList.add('hit-dn'); });
+at(7150, () => wBal.classList.remove('hit-dn'));
+at(7650, () => go('s5'));
+at(8450, () => { go('s8'); iw.style.color = '#1E40AF'; iw.textContent = 'АНАЛИЗИРУЙ.'; });
+at(8750, () => { iw.style.color = '#D94318'; iw.textContent = 'ОТРАБАТЫВАЙ.'; });
+at(9050, () => { iw.style.color = '#1A1917'; iw.textContent = 'БЕЗ РИСКА.'; });
+at(9400, () => go('s9'));
+}
+startIntro();
 const appStyle = document.createElement('style');
 appStyle.textContent = `
 :root{--paper:#F3F1EC;--surface:#FAF9F5;--ink:#1A1917;--muted:#6B6860;--line:rgba(26,25,23,.14);--orange:#D94318;--green:#0E8A55;--red:#D63D1A}
@@ -223,6 +338,6 @@ window.addEventListener('resize',()=>{drawChart();drawEquity()});
 seedCandles();updateBalances();
 document.body.appendChild(intro);
 btnEnter.onclick=()=>{intro.classList.add('hidden');clearInterval(candleInt)};
-btnRep.onclick=()=>startIntro();
+$('repeatIntro').onclick=()=>startIntro();
 })();
 </script></body></html>

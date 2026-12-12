@@ -44,7 +44,7 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
  const history=useMemo(()=>aggregate(makeBaseHistory(symbol),tf),[symbol,tf,session]);
  const [startIndex,setStartIndex]=useState(()=>Math.floor(history.length*.35));
  const [cursor,setCursor]=useState(0),[slInput,setSlInput]=useState(''),[tpInput,setTpInput]=useState(''),[limitInput,setLimitInput]=useState('');
- const [closed,setClosed]=useState([]);
+ const [closed,setClosed]=useState([]),[zones,setZones]=useState([]);
  useEffect(()=>{drawModeRef.current=drawMode;annotationRef.current=annotation},[drawMode,annotation]);
  const start=Math.max(2,Math.min(history.length-3,startIndex));
  const visibleEnd=Math.min(history.length,start+cursor+1);

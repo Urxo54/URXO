@@ -78,14 +78,18 @@ export default function Terminal({trade,balance}){
 
  return <section className="terminal-workspace">
   <div className="terminal-topline"><div><span className="terminal-kicker">URXO / HISTORICAL SIMULATOR</span><h1>Торговый <em>терминал.</em></h1></div><div className="terminal-market-state"><i/> ИСТОРИЧЕСКИЙ РЕЖИМ</div></div>
-  <div className="terminal-toolbar">
-   <div className="terminal-timeframes"><span>ИНТЕРВАЛ</span>{TIMEFRAMES.map(x=><button key={x} className={tf===x?'selected':''} onClick={()=>{setTf(x);setStep(0);setPlaying(false)}}>{x}</button>)}</div>
-   <div className="terminal-price"><small>ТЕКУЩАЯ ЦЕНА</small><b>{currentPrice.toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2})}</b></div>
-  </div>
+  <div className="terminal-main-layout">
+   <div className="terminal-chart-column">
   <article className="terminal-chart-card">
    <div className="terminal-chart-heading"><div><b>График цены</b><span> · {tf} · HISTORICAL DATA</span></div><div className="terminal-chart-tools"><small>МАСШТАБ</small><button aria-label="Уменьшить масштаб" onClick={zoomOut}>−</button><button aria-label="Увеличить масштаб" onClick={zoomIn}>+</button><button onClick={resetChart}>Сбросить</button></div></div>
    <div className="terminal-chart terminal-tv-chart"><div ref={chartHost} className="terminal-chart-canvas"/><div className="terminal-chart-footer"><span>ИСТОРИЧЕСКИЕ ДАННЫЕ · ДЕМО</span><span>СВЕЧА {visibleEnd}</span></div></div>
   </article>
+   </div>
+   <aside className="terminal-controls-column">
+  <div className="terminal-toolbar">
+   <div className="terminal-timeframes"><span>ИНТЕРВАЛ</span>{TIMEFRAMES.map(x=><button key={x} className={tf===x?'selected':''} onClick={()=>{setTf(x);setStep(0);setPlaying(false)}}>{x}</button>)}</div>
+   <div className="terminal-price"><small>ТЕКУЩАЯ ЦЕНА</small><b>{currentPrice.toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2})}</b></div>
+  </div>
   <div className="terminal-playback">
    <div className="terminal-playback-buttons"><button className="play-main" onClick={()=>setPlaying(v=>!v)}>{playing?'Ⅱ Пауза':'▶ Воспроизвести'}</button><button onClick={()=>{setPlaying(false);setStep(v=>v>=100?0:v+1)}}>Следующая свеча →</button></div>
    <div className="terminal-speed">{SPEEDS.map(x=><button key={x} className={speed===x?'selected':''} onClick={()=>setSpeed(x)}>{x}x</button>)}</div>
@@ -98,5 +102,6 @@ export default function Terminal({trade,balance}){
    </article>
    <article className="terminal-balance-card"><span>ТРЕНИРОВОЧНЫЙ БАЛАНС</span><strong>{balance.toLocaleString('ru-RU')} <small>PTS</small></strong><div className="terminal-balance-divider"/><div><span>Take Profit</span><b className="green">+28 PTS</b></div><div><span>Stop Loss</span><b className="red">−12 PTS</b></div><p>Только виртуальные очки. Реальные деньги не используются.</p></article>
   </div>
- </section>;
+   </aside>
+  </div> </section>;
 }

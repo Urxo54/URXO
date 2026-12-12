@@ -343,9 +343,5 @@ const st = document.getElementById('demoStatus');
 st.style.color = win ? '#0E8A55' : '#D63D1A';
 st.textContent = win ? '✓ Сработал Take Profit (+28 PTS)' : '✕ Сработал Stop Loss (-12 PTS)';
 };
-const fullDoc = 'URXO' + style.outerHTML + '' + document.body.innerHTML + '(' + arguments.callee.toString() + ')();<\/script>';
-const a = document.createElement('a');
-a.href = URL.createObjectURL(new Blob([fullDoc], { type: 'text/html;charset=utf-8' }));
-a.download = 'index.html';
-a.click();
+
 })();</script>

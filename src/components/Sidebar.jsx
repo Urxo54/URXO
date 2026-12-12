@@ -4,7 +4,7 @@ import {Home,ChartCandlestick,Archive,ChartNoAxesCombined,ChevronRight,Search,Us
 const nav=[['Обзор',Home],['Терминал',ChartCandlestick],['Архив 2017–2024',Archive],['Аналитика',ChartNoAxesCombined]];
 
 export default function Sidebar({page,setPage,balance}){
-  const[open,setOpen]=useState(true),[query,setQuery]=useState('');
+  const[open,setOpen]=useState(false),[query,setQuery]=useState('');
   return <aside className={'sidebar '+(open?'expanded':'collapsed')}>
     <div className="sidebar-main">
       <div className="sidebar-heading">

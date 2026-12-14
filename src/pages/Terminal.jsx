@@ -83,8 +83,8 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
    const time=param.time??chart.timeScale().coordinateToTime(param.point.x);if(time==null)return;
    const p=series.coordinateToPrice(param.point.y);if(!Number.isFinite(p))return;const point={time,price:p};
    if(mode==='hline'||mode==='vline'||mode==='text'){const text=mode==='text'?(annotationRef.current.trim()||'Заметка'):'';setDrawings(v=>[...v,{id:Date.now()+Math.random(),type:mode,points:[point],text}]);setSelectedDrawing(null);setDrawMode('cursor');setNote('Рисунок добавлен на график.');return;}
-   if(!draftPoint){setDraftPoint(point);setNote('Первая точка установлена. Кликни по графику ещё раз.');return;}
-   setDrawings(v=>[...v,{id:Date.now()+Math.random(),type:mode,points:[draftPoint,point],text:''}]);setDraftPoint(null);setSelectedDrawing(null);setDrawMode('cursor');setNote('Рисунок добавлен на график.');
+   if(!draftPointRef.current){draftPointRef.current=point;setDraftPoint(point);setNote('Первая точка установлена. Кликни по графику ещё раз.');return;}
+   setDrawings(v=>[...v,{id:Date.now()+Math.random(),type:mode,points:[draftPointRef.current,point],text:''}]);draftPointRef.current=null;setDraftPoint(null);setSelectedDrawing(null);setDrawMode('cursor');setNote('Рисунок добавлен на график.');
   };
   chart.subscribeClick(onChartClick);
   const resize=()=>{chart.applyOptions({width:chartHost.current?.clientWidth||chartHost.current.clientWidth});setViewVersion(v=>v+1)};

@@ -1,11 +1,11 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {createChart,CandlestickSeries,ColorType,CrosshairMode} from 'lightweight-charts';
 
-const TIMEFRAMES=['MN1','W1','D1','H4','H1'];
+const TIMEFRAMES=['MN1','W1','D1','H12','H8','H6','H4','H2','H1','M30','M15','M5','M1'];
 const SPEEDS=[1,2,5,10];
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const fmt=(n)=>Number(n).toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:5});
-const tfSeconds={MN1:2592000,W1:604800,D1:86400,H4:14400,H1:3600};
+const tfSeconds={MN1:2592000,W1:604800,D1:86400,H12:43200,H8:28800,H6:21600,H4:14400,H2:7200,H1:3600,M30:1800,M15:900,M5:300,M1:60};
 
 function makeBaseHistory(symbol){
  let seed=symbol.split('').reduce((a,c)=>a+c.charCodeAt(0),21613);
@@ -13,15 +13,15 @@ function makeBaseHistory(symbol){
  let price=symbol==='EUR/USD'?1.085:symbol==='XAU/USD'?2050:17500;
  const out=[];let time=Date.UTC(2018,0,1)/1000;
  for(let i=0;i<52000;i++){
-  const volatility=symbol==='EUR/USD'?.00075:symbol==='XAU/USD'?2.8:24;
+  const volatility=(symbol==='EUR/USD'?.00075:symbol==='XAU/USD'?2.8:24)/Math.sqrt(60);
   const open=price, drift=(rand()-.49)*volatility*2.8+Math.sin(i/115)*volatility*.18;
   const close=Math.max(.0001,open+drift),high=Math.max(open,close)+rand()*volatility*.8,low=Math.min(open,close)-rand()*volatility*.8;
-  out.push({time,open,high,low,close});price=close;time+=3600;
+  out.push({time,open,high,low,close});price=close;time+=60;
  }
  return out;
 }
 function aggregate(base,tf){
- if(tf==='H1')return base;
+ if(tf==='M1')return base;
  const unit=tfSeconds[tf],groups=new Map();
  base.forEach(c=>{
   const d=new Date(c.time*1000);let start;
@@ -63,7 +63,7 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
  },[symbol,tf,session]);
  useEffect(()=>{
   if(!chartHost.current)return;
-  const chart=createChart(chartHost.current,{width:chartHost.current.clientWidth,height:620,layout:{attributionLogo:false,background:{type:ColorType.Solid,color:'#FAF9F5'},textColor:'#77736b',fontFamily:'DM Sans, Arial, sans-serif'},grid:{vertLines:{color:'rgba(26,25,23,.055)'},horzLines:{color:'rgba(26,25,23,.055)'}},crosshair:{mode:CrosshairMode.Normal,vertLine:{color:'#D94318',width:1,style:2,labelBackgroundColor:'#D94318'},horzLine:{color:'#D94318',width:1,style:2,labelBackgroundColor:'#D94318'}},rightPriceScale:{borderColor:'rgba(26,25,23,.15)',scaleMargins:{top:.15,bottom:.15}},timeScale:{borderColor:'rgba(26,25,23,.15)',timeVisible:true,secondsVisible:false,rightOffset:14,barSpacing:9},handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:true},handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:{time:true,price:true},axisDoubleClickReset:true}});
+  const chart=createChart(chartHost.current,{width:chartHost.current.clientWidth,height:441,layout:{attributionLogo:false,background:{type:ColorType.Solid,color:'#FAF9F5'},textColor:'#77736b',fontFamily:'DM Sans, Arial, sans-serif'},grid:{vertLines:{color:'rgba(26,25,23,.055)'},horzLines:{color:'rgba(26,25,23,.055)'}},crosshair:{mode:CrosshairMode.Normal,vertLine:{color:'#D94318',width:1,style:2,labelBackgroundColor:'#D94318'},horzLine:{color:'#D94318',width:1,style:2,labelBackgroundColor:'#D94318'}},rightPriceScale:{borderColor:'rgba(26,25,23,.15)',scaleMargins:{top:.15,bottom:.15}},timeScale:{borderColor:'rgba(26,25,23,.15)',timeVisible:true,secondsVisible:false,rightOffset:14,barSpacing:9},handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:true},handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:{time:true,price:true},axisDoubleClickReset:true}});
   const series=chart.addSeries(CandlestickSeries,{upColor:'#0E8A55',downColor:'#D94318',borderUpColor:'#0E8A55',borderDownColor:'#D94318',wickUpColor:'#0E8A55',wickDownColor:'#D94318'});
   chartRef.current=chart;candleRef.current=series;
   const onChartClick=param=>{if(!param?.point)return;const mode=drawModeRef.current;if(mode==='none')return;const p=series.coordinateToPrice(param.point.y);if(!Number.isFinite(p))return;if(mode==='line'){setMarks(v=>[...v,{price:p,text:'УРОВЕНЬ'}]);setDrawMode('none');setNote('Горизонтальный уровень добавлен.')}else if(mode==='rectangle'){if(zoneAnchorRef.current==null){zoneAnchorRef.current=p;setNote('Первая граница отмечена. Кликни по графику второй раз, чтобы задать вторую границу.')}else{const first=zoneAnchorRef.current;zoneAnchorRef.current=null;setZones(v=>[...v,{high:Math.max(first,p),low:Math.min(first,p)}]);setDrawMode('none');setNote('Прямоугольная ценовая зона добавлена.')}}else if(mode==='text'){const label=annotationRef.current.trim()||'Заметка';setMarks(v=>[...v,{price:p,text:label}]);setDrawMode('none');setNote('Текстовая пометка добавлена на выбранном уровне.')}};
@@ -126,7 +126,7 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
  const zoomOut=()=>chartRef.current?.timeScale().applyOptions({barSpacing:6});
  const resetView=()=>{if(visibleData.length)chartRef.current?.timeScale().setVisibleLogicalRange({from:Math.max(0,visibleData.length-120),to:visibleData.length+14})};
  return <section className="terminal-workspace">
-  <div className="terminal-main-layout">
+  <div className="terminal-main-layout"><aside className="terminal-timeframe-rail" aria-label="Таймфреймы">{TIMEFRAMES.slice().reverse().map(x=><button key={x} className={tf===x?"selected":""} onClick={()=>{setTf(x);setPlaying(false)}}>{x}</button>)}</aside>
    <div className="terminal-chart-column"><article className="terminal-chart-card">
     <div className="terminal-chart-heading"><div><b>{symbol}</b><span> · {tf}</span></div><div className="terminal-chart-tools"><button onClick={zoomOut}>−</button><button onClick={zoomIn}>+</button><button onClick={resetView}>Сбросить</button></div></div>
     <div className="terminal-chart terminal-tv-chart"><div ref={chartHost} className="terminal-chart-canvas terminal-chart-stage">{zones.map((z,i)=>{const a=candleRef.current?.priceToCoordinate(z.high),b=candleRef.current?.priceToCoordinate(z.low);if(a==null||b==null)return null;return <div key={i} className="terminal-zone-overlay" style={{top:Math.min(a,b),height:Math.max(2,Math.abs(b-a))}}/>})}</div><div className="terminal-chart-footer"><span>ПОКАЗАНО {visibleData.length} / {history.length} СВЕЧЕЙ</span><span>{new Date(current.time*1000).toISOString().slice(0,16).replace('T',' ') } UTC</span></div></div>
@@ -139,7 +139,6 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
    </article>
    </div>
    <aside className="terminal-controls-column">
-    <div className="terminal-toolbar"><div className="terminal-timeframes"><span>ТАЙМФРЕЙМ</span>{TIMEFRAMES.map(x=><button key={x} className={tf===x?'selected':''} onClick={()=>{setTf(x);setPlaying(false)}}>{x}</button>)}</div><div className="terminal-price"><small>ИНСТРУМЕНТ</small><select value={symbol} onChange={e=>setSymbol?.(e.target.value)}><option>EUR/USD</option><option>XAU/USD</option><option>NAS100</option></select></div></div>
     <article className="terminal-order-card"><div className="terminal-card-heading"><div><span>ТОРГОВАЯ ПАНЕЛЬ</span><h2>{position?'Открытая позиция':pending?'Отложенный ордер':'Новый ордер'}</h2></div><span className={position?'position-live':'position-idle'}>{position?'В РЫНКЕ':pending?'ОЖИДАЕТ':'ГОТОВ'}</span></div>
      <label className="terminal-field">Stop Loss<input type="number" step="any" value={slInput} onChange={e=>setSlInput(e.target.value)} placeholder={fmt(price-(symbol==='EUR/USD'?.001:10))}/></label>
      <label className="terminal-field">Take Profit<input type="number" step="any" value={tpInput} onChange={e=>setTpInput(e.target.value)} placeholder={fmt(price+(symbol==='EUR/USD'?.002:20))}/></label>
@@ -152,9 +151,8 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
     <article className="terminal-order-card"><div className="terminal-draw-tools"><button onClick={drawLine}>＋ Уровень</button><button onClick={()=>{setAnnotation('');zoneAnchorRef.current=null;setDrawMode('rectangle');setNote('Кликни по графику дважды: верхняя и нижняя границы прямоугольной зоны.')}}>Прямоугольник</button><button onClick={()=>{setAnnotation('');setDrawMode('text');setNote('Введи подпись ниже и кликни по графику на нужной цене.')}}>Текст</button><button onClick={()=>{setMarks([]);setNote('Разметка очищена.')}}>Очистить</button></div>
      {drawMode==='line'&&<div className="terminal-annotation"><input type="number" value={annotation} onChange={e=>setAnnotation(e.target.value)} placeholder="Цена уровня"/><button onClick={addMark}>Добавить отметку</button></div>}
      {drawMode==='text'&&<div className="terminal-annotation"><input value={annotation} onChange={e=>setAnnotation(e.target.value)} placeholder="Текст заметки"/><button onClick={()=>{if(annotation.trim()){setMarks(v=>[...v,{price,text:annotation.trim()}]);setAnnotation('');setDrawMode('none');setNote('Текстовая заметка добавлена.')}}}>Добавить текст</button></div>}{drawMode==='rectangle'&&<div className="terminal-annotation"><input value={annotation} onChange={e=>setAnnotation(e.target.value)} placeholder="Верхняя цена, нижняя цена"/><button onClick={addZone}>Добавить зону</button></div>}
-     <p className="terminal-note">Выбери инструмент, затем кликни по графику. Для прямоугольника нужны два клика; текст привязывается к выбранной цене.</p>
+     <p className="terminal-note">Кликни по графику, чтобы добавить разметку. Для прямоугольника нужны два клика; текст привязывается к выбранной цене.</p>
     </article>
-    <article className="terminal-balance-card"><span>ТРЕНИРОВОЧНЫЙ БАЛАНС</span><strong>{fmt(balance)} <small>PTS</small></strong><div className="terminal-balance-divider"/><div><span>Закрыто сделок</span><b>{closed.length}</b></div><div><span>Последний результат</span><b className={closed[0]?.pnl>0?'green':closed[0]?.pnl<0?'red':''}>{closed.length?(closed[0].pnl>0?'+':'')+closed[0].pnl+' PTS':'—'}</b></div><p>Стартовый счёт — 100 очков. Начисление рассчитывается по R:R; один идентификатор сделки засчитывается только один раз.</p></article>
     {analysis&&closed.length>0&&<article className="terminal-order-card"><div className="terminal-card-heading"><div><span>РАЗБОР СДЕЛКИ</span><h2>Результат</h2></div></div><p className="terminal-note">Последняя сделка: {closed[0].side} · {closed[0].result} · {closed[0].pnl>0?'+':''}{closed[0].pnl} PTS. Исторический график и текущая разметка сохранены в этой сессии.</p><button className="terminal-cancel" onClick={()=>setAnalysis(false)}>Скрыть анализ</button></article>}
    </aside>
   </div>

@@ -508,13 +508,8 @@ body{
 @media(max-width:950px){.dashboard-feature-grid{grid-template-columns:1fr 1fr}.dashboard-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:650px){.dashboard-welcome{align-items:flex-start;flex-direction:column}.dashboard-feature-grid{grid-template-columns:1fr}.dashboard-feature{min-height:290px;padding:20px}.dashboard-balance{min-height:230px}.dashboard-bottomline{flex-direction:column}.dashboard-stats{gap:10px}.dashboard-stat{min-height:150px;padding:14px}.dashboard-stat>label{font-size:7px}}
 
-/* Subtle URXO orange cursor aura across the entire experience */
-:root{--cursor-x:-200px;--cursor-y:-200px}
-body::after{
- content:"";position:fixed;inset:0;z-index:99999;pointer-events:none;
- opacity:0;transition:opacity .22s ease;
- background:radial-gradient(circle 155px at var(--cursor-x) var(--cursor-y),rgba(217,67,24,.15) 0%,rgba(217,67,24,.075) 28%,rgba(217,67,24,.025) 54%,transparent 76%);
- mix-blend-mode:multiply;
-}
-body.cursor-aura-active::after{opacity:1}
-@media(hover:none),(prefers-reduced-motion:reduce){body::after{display:none}}
+
+/* Visible, soft orange cursor light */
+.urxo-cursor-aura{position:fixed;left:-500px;top:-500px;width:340px;height:340px;border-radius:50%;pointer-events:none;z-index:2147483647;transform:translate(-50%,-50%);background:radial-gradient(circle,rgba(217,67,24,.23) 0%,rgba(217,67,24,.15) 18%,rgba(217,67,24,.075) 42%,rgba(217,67,24,.025) 62%,transparent 74%);filter:blur(12px);opacity:0;transition:opacity .18s ease;will-change:left,top}
+.urxo-cursor-aura.is-visible{opacity:1}
+@media(hover:none){.urxo-cursor-aura{display:none}}

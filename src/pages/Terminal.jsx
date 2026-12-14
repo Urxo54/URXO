@@ -37,7 +37,7 @@ function aggregate(base,tf){
 }
 
 export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
- const[tf,setTf]=useState('H1'),[playing,setPlaying]=useState(false),[speed,setSpeed]=useState(1);
+ const[tf,setTf]=useState('H1'),[playing,setPlaying]=useState(false),[speed,setSpeed]=useState(1),[showPlaybackWarning,setShowPlaybackWarning]=useState(false);
  const[position,setPosition]=useState(null),[pending,setPending]=useState(null),[drawMode,setDrawMode]=useState('none');
  const[annotation,setAnnotation]=useState(''),[note,setNote]=useState(''),[session,setSession]=useState(0),[analysis,setAnalysis]=useState(false);
  const chartHost=useRef(null),chartRef=useRef(null),candleRef=useRef(null),priceLines=useRef([]),drawModeRef=useRef('none'),zoneAnchorRef=useRef(null),annotationRef=useRef('');
@@ -145,8 +145,12 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
  };
  const togglePlayback=()=>{
   if(playing){setPlaying(false);return}
+  if(!position&&!pending){
+   setPlaying(false);
+   setShowPlaybackWarning(true);
+   return;
+  }
   if(cursor>=maxCursor){
-   if(!position&&!pending){setNote('Чтобы запустить воспроизведение, сначала открой Long/Short или выставь отложенный ордер.');return}
    setNote('График уже дошёл до стартовой свечи. Отмотай его назад, чтобы продолжить.');
    return;
   }
@@ -184,5 +188,14 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
     {analysis&&closed.length>0&&<article className="terminal-order-card"><div className="terminal-card-heading"><div><span>РАЗБОР СДЕЛКИ</span><h2>Результат</h2></div></div><p className="terminal-note">Последняя сделка: {closed[0].side} · {closed[0].result} · {closed[0].pnl>0?'+':''}{closed[0].pnl} PTS. Исторический график и текущая разметка сохранены в этой сессии.</p><button className="terminal-cancel" onClick={()=>setAnalysis(false)}>Скрыть анализ</button></article>}
    </aside>
   </div>
+  {showPlaybackWarning&&<div className="terminal-warning-backdrop" role="presentation" onClick={()=>setShowPlaybackWarning(false)}>
+   <div className="terminal-warning-modal" role="dialog" aria-modal="true" aria-labelledby="terminal-warning-title" onClick={e=>e.stopPropagation()}>
+    <div className="terminal-warning-mark">!</div>
+    <span className="terminal-warning-eyebrow">ВОСПРОИЗВЕДЕНИЕ НЕДОСТУПНО</span>
+    <h2 id="terminal-warning-title">Сначала открой сделку</h2>
+    <p>Чтобы запустить воспроизведение исторических свечей, открой позицию Long/Short или выставь отложенный ордер.</p>
+    <button onClick={()=>setShowPlaybackWarning(false)}>Понятно</button>
+   </div>
+  </div>}
  </section>;
 }

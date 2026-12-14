@@ -41,12 +41,14 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
  const[position,setPosition]=useState(null),[pending,setPending]=useState(null),[drawMode,setDrawMode]=useState('none');
  const[annotation,setAnnotation]=useState(''),[note,setNote]=useState(''),[session,setSession]=useState(0),[analysis,setAnalysis]=useState(false);
  const chartHost=useRef(null),chartRef=useRef(null),candleRef=useRef(null),priceLines=useRef([]),drawModeRef=useRef('none'),zoneAnchorRef=useRef(null),annotationRef=useRef('');
- const history=useMemo(()=>aggregate(makeBaseHistory(symbol),tf),[symbol,tf,session]);
- const [startIndex,setStartIndex]=useState(()=>Math.floor(history.length*.35));
+ const baseHistory=useMemo(()=>makeBaseHistory(symbol),[symbol,session]);
+ const history=useMemo(()=>aggregate(baseHistory,tf),[baseHistory,tf]);
+ const [startTime,setStartTime]=useState(()=>baseHistory[Math.floor(baseHistory.length*.35)]?.time??baseHistory[0]?.time);
  const [cursor,setCursor]=useState(0),[slInput,setSlInput]=useState(''),[tpInput,setTpInput]=useState(''),[limitInput,setLimitInput]=useState('');
  const [closed,setClosed]=useState([]),[zones,setZones]=useState([]);
  useEffect(()=>{drawModeRef.current=drawMode;annotationRef.current=annotation},[drawMode,annotation]);
- const start=Math.max(2,Math.min(history.length-3,startIndex));
+ const mappedStart=history.findIndex(c=>c.time>=startTime);
+ const start=Math.max(2,Math.min(history.length-3,mappedStart<0?history.length-3:mappedStart));
  const visibleEnd=Math.min(history.length,start+cursor+1);
  const visibleData=history.slice(0,visibleEnd);
  const current=visibleData[visibleData.length-1]||history[start];
@@ -75,7 +77,8 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
  useEffect(()=>{
   if(!candleRef.current||!chartRef.current||!visibleData.length)return;
   clearLines();candleRef.current.setData(visibleData);
-  if(cursor===0)chartRef.current.timeScale().setVisibleLogicalRange({from:Math.max(0,visibleData.length-120),to:visibleData.length+14});else chartRef.current.timeScale().scrollToRealTime();
+  const lastLogical=visibleData.length-1;
+  chartRef.current.timeScale().setVisibleLogicalRange({from:Math.max(0,lastLogical-55),to:lastLogical+55});
   if(position){addLine(position.entry,'#1A1917','ENTRY');addLine(position.sl,'#D94318','SL');addLine(position.tp,'#0E8A55','TP')}
   if(pending)addLine(pending.price,'#D18B18','LIMIT');
   marks.forEach(m=>addLine(m.price,'#77736b',m.text||'MARK'));
@@ -126,7 +129,7 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
  const zoomOut=()=>chartRef.current?.timeScale().applyOptions({barSpacing:6});
  const resetView=()=>{if(visibleData.length)chartRef.current?.timeScale().setVisibleLogicalRange({from:Math.max(0,visibleData.length-120),to:visibleData.length+14})};
  return <section className="terminal-workspace">
-  <div className="terminal-main-layout"><aside className="terminal-timeframe-rail" aria-label="Таймфреймы">{TIMEFRAMES.slice().reverse().map(x=><button key={x} className={tf===x?"selected":""} onClick={()=>{setTf(x);setPlaying(false)}}>{x}</button>)}</aside>
+  <div className="terminal-main-layout"><aside className="terminal-timeframe-rail" aria-label="Таймфреймы">{TIMEFRAMES.slice().reverse().map(x=><button key={x} className={tf===x?"selected":""} onClick={()=>changeTimeframe(x)}>{x}</button>)}</aside>
    <div className="terminal-chart-column"><article className="terminal-chart-card">
     <div className="terminal-chart-heading"><div><b>{symbol}</b><span> · {tf}</span></div><div className="terminal-chart-tools"><button onClick={zoomOut}>−</button><button onClick={zoomIn}>+</button><button onClick={resetView}>Сбросить</button></div></div>
     <div className="terminal-chart terminal-tv-chart"><div ref={chartHost} className="terminal-chart-canvas terminal-chart-stage">{zones.map((z,i)=>{const a=candleRef.current?.priceToCoordinate(z.high),b=candleRef.current?.priceToCoordinate(z.low);if(a==null||b==null)return null;return <div key={i} className="terminal-zone-overlay" style={{top:Math.min(a,b),height:Math.max(2,Math.abs(b-a))}}/>})}</div><div className="terminal-chart-footer"><span>ПОКАЗАНО {visibleData.length} / {history.length} СВЕЧЕЙ</span><span>{new Date(current.time*1000).toISOString().slice(0,16).replace('T',' ') } UTC</span></div></div>

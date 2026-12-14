@@ -160,7 +160,7 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
    <article className="terminal-playback">
     <div className="terminal-playback-buttons"><button className="play-main" onClick={togglePlayback}>{playing?'Ⅱ Пауза':'▶ Воспроизвести'}</button><button onClick={stepBack} disabled={cursor===0}>← Назад</button><button onClick={stepForward} disabled={cursor>=maxCursor}>Вперёд →</button><button onClick={restart}>К началу</button></div>
     <div className="terminal-speed">{SPEEDS.map(x=><button key={x} className={speed===x?'selected':''} onClick={()=>setSpeed(x)}>{x}x</button>)}</div>
-    <div className="terminal-scrubber"><input aria-label="Позиция на полной шкале исторических свечей" type="range" min="0" max={history.length-1} value={cursor} onChange={e=>seek(Math.min(Number(e.target.value),maxCursor))}/><div><span>0</span><span>{cursor.toLocaleString('ru-RU')} / {history.length-1 .toLocaleString?.('ru-RU')}</span><span>{history.length-1}</span></div></div>
+    <div className="terminal-scrubber"><input aria-label="Позиция на полной шкале исторических свечей" type="range" min="0" max={history.length-1} value={cursor} onChange={e=>seek(Math.min(Number(e.target.value),maxCursor))}/><div><span>0</span><span>{cursor.toLocaleString('ru-RU')} / {(history.length-1).toLocaleString('ru-RU')}</span><span>{history.length-1}</span></div></div>
    </article>
    </div>
    <aside className="terminal-controls-column">

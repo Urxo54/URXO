@@ -157,21 +157,15 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
  const chooseDrawingTool=tool=>{drawModeRef.current=tool;draftPointRef.current=null;setDrawMode(tool);setDraftPoint(null);setNote(tool==='cursor'?'Режим курсора.':tool==='hline'||tool==='vline'||tool==='text'?'Кликни по графику, чтобы поставить инструмент.':'Кликни по графику дважды: первая и вторая точки.');};
  const removeSelectedDrawing=()=>{if(selectedDrawing==null)return;setDrawings(v=>v.filter(x=>x.id!==selectedDrawing));setSelectedDrawing(null)};
  const drawingCoordinates=d=>{
-  try{
-   const ts=chartRef.current?.timeScale(),series=candleRef.current;
-   if(!ts||!series||!Array.isArray(d?.points)||!d.points.length)return null;
-   const result=d.points.map(p=>{
-    if(!p||!Number.isFinite(Number(p.price)))return null;
-    // Prefer live chart coordinates so drawings follow pan/zoom; retain the
-    // click coordinates as a safe first-frame fallback if the scale has no mapping yet.
-    const mappedX=Number.isFinite(p.logical)?ts.logicalToCoordinate(p.logical):null;
-    const mappedY=series.priceToCoordinate(Number(p.price));
-    const x=Number.isFinite(mappedX)?mappedX:Number.isFinite(p.x)?p.x:null;
-    const y=Number.isFinite(mappedY)?mappedY:Number.isFinite(p.y)?p.y:null;
-    return Number.isFinite(x)&&Number.isFinite(y)?{x,y}:null;
-   });
-   return result.every(Boolean)?result:null;
-  }catch{return null}
+  // Use the exact chart-local pixel coordinates captured by subscribeClick.
+  // This avoids Lightweight Charts returning null for logical/price conversion
+  // immediately after a second click, which previously hid completed drawings.
+  if(!Array.isArray(d?.points)||!d.points.length)return null;
+  const points=d.points.map(p=>{
+   const x=Number(p?.x),y=Number(p?.y);
+   return Number.isFinite(x)&&Number.isFinite(y)?{x,y}:null;
+  });
+  return points.every(Boolean)?points:null;
  };
  const zoomIn=()=>chartRef.current?.timeScale().applyOptions({barSpacing:14});
  const zoomOut=()=>chartRef.current?.timeScale().applyOptions({barSpacing:6});

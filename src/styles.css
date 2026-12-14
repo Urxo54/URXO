@@ -618,3 +618,13 @@ body{
 @media(max-width:580px){
   .layout main:has(.terminal-workspace){padding-left:78px!important;padding-right:8px!important}
 }
+
+
+/* Keep the chart pinned to the top of its grid row as the drawings list grows. */
+.terminal-workspace .terminal-main-layout{
+  align-items:start!important;
+}
+.terminal-workspace .terminal-chart-column{
+  align-self:start;
+  min-width:0;
+}

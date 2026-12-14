@@ -52,7 +52,7 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
  const mappedStart=history.findIndex(c=>c.time>=startTime);
  const start=Math.max(2,Math.min(history.length-3,mappedStart<0?history.length-3:mappedStart));
  const visibleEnd=Math.min(history.length,cursor+1);
- const visibleData=history.slice(0,visibleEnd);
+ const visibleData=useMemo(()=>history.slice(0,visibleEnd),[history,visibleEnd]);
  const current=history[cursor]||history[start];
  const price=current?.close??0;
  const [marks,setMarks]=useState([]);
@@ -80,24 +80,20 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
   chartRef.current=chart;candleRef.current=series;
   const onChartClick=param=>{
    if(!param?.point)return;const mode=drawModeRef.current;if(mode==='cursor')return;
-   // Resolve coordinates inside the candle pane, including the empty future area.
+   // Anchor drawings to logical candle positions, including the empty future area.
    const scale=chart.timeScale();
-   let time=param.time??scale.coordinateToTime(param.point.x);
-   if(time==null){
-    const logical=scale.coordinateToLogical(param.point.x);
-    if(!Number.isFinite(logical))return;
-    const index=Math.max(0,Math.round(logical));
-    const data=series.data();
-    const last=data[data.length-1];
-    const prev=data[data.length-2];
-    if(!last)return;
-    const interval=prev&&typeof last.time==='number'&&typeof prev.time==='number'?Math.max(1,last.time-prev.time):tfSeconds[tf];
-    time=index<data.length?data[index]?.time:last.time+Math.max(0,index-(data.length-1))*interval;
-    if(time==null)return;
-   }
+   const logical=scale.coordinateToLogical(param.point.x);
+   if(!Number.isFinite(logical))return;
+   const data=series.data();
+   const index=Math.max(0,Math.round(logical));
+   const last=data[data.length-1];
+   const prev=data[data.length-2];
+   const interval=prev&&typeof last?.time==='number'&&typeof prev.time==='number'?Math.max(1,last.time-prev.time):tfSeconds[tf];
+   const time=index<data.length?data[index]?.time:last?.time+Math.max(0,index-(data.length-1))*interval;
+   if(time==null)return;
    const p=series.coordinateToPrice(param.point.y);
    if(!Number.isFinite(p))return;
-   const point={time,price:p};
+   const point={time,logical,price:p};
    if(mode==='hline'||mode==='vline'||mode==='text'){const text=mode==='text'?(annotationRef.current.trim()||'Заметка'):'';setDrawings(v=>[...v,{id:Date.now()+Math.random(),type:mode,points:[point],text}]);setSelectedDrawing(null);setDrawMode('cursor');setNote('Рисунок добавлен на график.');return;}
    if(!draftPointRef.current){draftPointRef.current=point;setDraftPoint(point);setNote('Первая точка установлена. Кликни по графику ещё раз.');return;}
    setDrawings(v=>[...v,{id:Date.now()+Math.random(),type:mode,points:[draftPointRef.current,point],text:''}]);draftPointRef.current=null;setDraftPoint(null);setSelectedDrawing(null);setDrawMode('cursor');setNote('Рисунок добавлен на график.');
@@ -165,8 +161,9 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
    const ts=chartRef.current?.timeScale(),series=candleRef.current;
    if(!ts||!series||!Array.isArray(d?.points)||!d.points.length)return null;
    const result=d.points.map(p=>{
-    if(!p||p.time==null||!Number.isFinite(Number(p.price)))return null;
-    const x=ts.timeToCoordinate(p.time),y=series.priceToCoordinate(Number(p.price));
+    if(!p||!Number.isFinite(Number(p.price)))return null;
+    const x=Number.isFinite(p.logical)?ts.logicalToCoordinate(p.logical):ts.timeToCoordinate(p.time);
+    const y=series.priceToCoordinate(Number(p.price));
     return Number.isFinite(x)&&Number.isFinite(y)?{x,y}:null;
    });
    return result.every(Boolean)?result:null;

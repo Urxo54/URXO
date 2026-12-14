@@ -46,7 +46,8 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
  const [startTime,setStartTime]=useState(()=>baseHistory[Math.floor(baseHistory.length*.35)]?.time??baseHistory[0]?.time);
  const [cursor,setCursor]=useState(0),[slInput,setSlInput]=useState(''),[tpInput,setTpInput]=useState(''),[limitInput,setLimitInput]=useState('');
  const [closed,setClosed]=useState([]),[zones,setZones]=useState([]);
- const [drawings,setDrawings]=useState([]),[draftPoint,setDraftPoint]=useState(null),[selectedDrawing,setSelectedDrawing]=useState(null),[viewVersion,setViewVersion]=useState(0);\n const draftPointRef=useRef(null);
+ const [drawings,setDrawings]=useState([]),[draftPoint,setDraftPoint]=useState(null),[selectedDrawing,setSelectedDrawing]=useState(null),[viewVersion,setViewVersion]=useState(0);
+ const draftPointRef=useRef(null);
  useEffect(()=>{drawModeRef.current=drawMode;annotationRef.current=annotation;draftPointRef.current=draftPoint},[drawMode,annotation,draftPoint]);
  const mappedStart=history.findIndex(c=>c.time>=startTime);
  const start=Math.max(2,Math.min(history.length-3,mappedStart<0?history.length-3:mappedStart));
@@ -85,7 +86,8 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
    setDrawings(v=>[...v,{id:Date.now()+Math.random(),type:mode,points:[draftPoint,point],text:''}]);setDraftPoint(null);setSelectedDrawing(null);setDrawMode('cursor');setNote('Рисунок добавлен на график.');
   };
   chart.subscribeClick(onChartClick);
-  const resize=()=>{chart.applyOptions({width:chartHost.current?.clientWidth||chartHost.current.clientWidth});setViewVersion(v=>v+1)};\n  const onRangeChange=()=>setViewVersion(v=>v+1);chart.timeScale().subscribeVisibleLogicalRangeChange(onRangeChange);
+  const resize=()=>{chart.applyOptions({width:chartHost.current?.clientWidth||chartHost.current.clientWidth});setViewVersion(v=>v+1)};
+  const onRangeChange=()=>setViewVersion(v=>v+1);chart.timeScale().subscribeVisibleLogicalRangeChange(onRangeChange);
   const observer=new ResizeObserver(resize);observer.observe(chartHost.current);
   return()=>{observer.disconnect();chart.timeScale().unsubscribeVisibleLogicalRangeChange(onRangeChange);chart.unsubscribeClick(onChartClick);chart.remove();chartRef.current=null;candleRef.current=null;priceLines.current=[]};
  },[]);

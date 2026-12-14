@@ -37,7 +37,7 @@ export default function App(){
  const nextTour=()=>{if(tourIndex===tourSteps.length-1){setTourActive(false);localStorage.setItem('urxo-tour-complete','yes');return}const next=tourIndex+1;setTourIndex(next);setPage(tourSteps[next].page)};
  const skipTour=()=>{setTourActive(false);localStorage.setItem('urxo-tour-complete','yes')};
  return <>{!entered?<iframe className="intro-frame" src="/intro.html" title="URXO intro"/>:<div className="layout"><Sidebar page={page} setPage={setPage} balance={balance} onProfile={()=>setPage('Мой профиль')} onSettings={()=>setPage('Настройки')}/><main><header><div><label>URXO / SIMULATOR</label><h2>{page}</h2></div><button onClick={()=>setEntered(false)}>Повторить интро</button></header>
- {page==='Обзор'&&<Overview balance={balance} go={()=>setPage('Терминал')}/>}
+ {page==='Обзор'&&<Overview balance={balance} trades={trades} go={()=>setPage('Терминал')}/>}
  {page==='Терминал'&&<Terminal symbol={symbol} setSymbol={s=>{setSymbol(s);localStorage.setItem('urxo-symbol',s)}} trade={trade} balance={balance}/>}
  {page==='Архив 2017–2024'&&<Archive open={open}/>}
  {page==='Аналитика'&&<Analytics balance={balance} trades={trades}/>}

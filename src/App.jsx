@@ -31,16 +31,16 @@ export default function App(){
  const[entered,setEntered]=useState(false),[page,setPage]=useState('Обзор'),[balance,setBalance]=useState(()=>Number(localStorage.getItem('urxo-balance')||100)),[symbol,setSymbol]=useState(()=>localStorage.getItem('urxo-symbol')||'EUR/USD'),[trades,setTrades]=useState(()=>{try{return JSON.parse(localStorage.getItem('urxo-trades')||'[]')}catch{return []}}),[hints,setHints]=useState(()=>localStorage.getItem('urxo-hints')!=='off'),[tourIndex,setTourIndex]=useState(0),[tourActive,setTourActive]=useState(false);
  useEffect(()=>{const fn=e=>{if(e.data?.type==='urxo-enter'){setEntered(true);setPage('Обзор')}};window.addEventListener('message',fn);return()=>window.removeEventListener('message',fn)},[]);
  useEffect(()=>{
-  const root=document.documentElement;
-  const move=e=>{root.style.setProperty('--cursor-x',e.clientX+'px');root.style.setProperty('--cursor-y',e.clientY+'px');document.body.classList.add('cursor-aura-active')};
-  const leave=()=>document.body.classList.remove('cursor-aura-active');
-  window.addEventListener('pointermove',move,{passive:true});
-  window.addEventListener('pointerleave',leave);
+  const aura=document.createElement('div');
+  aura.className='urxo-cursor-aura';
+  document.body.appendChild(aura);
+  const move=(x,y)=>{aura.style.left=x+'px';aura.style.top=y+'px';aura.classList.add('is-visible')};
+  const onMove=e=>move(e.clientX,e.clientY);
   const frame=document.querySelector('.intro-frame');
-  const attachFrame=()=>frame?.contentWindow?.addEventListener('pointermove',move,{passive:true});
-  frame?.addEventListener('load',attachFrame);
-  if(frame?.contentDocument?.readyState==='complete')attachFrame();
-  return()=>{window.removeEventListener('pointermove',move);window.removeEventListener('pointerleave',leave);frame?.removeEventListener('load',attachFrame);try{frame?.contentWindow?.removeEventListener('pointermove',move)}catch{};document.body.classList.remove('cursor-aura-active')};
+  const onFrameMove=e=>{const rect=frame.getBoundingClientRect();move(rect.left+e.clientX,rect.top+e.clientY)};
+  window.addEventListener('pointermove',onMove,{passive:true});
+  frame?.contentWindow?.addEventListener('pointermove',onFrameMove,{passive:true});
+  return()=>{window.removeEventListener('pointermove',onMove);try{frame?.contentWindow?.removeEventListener('pointermove',onFrameMove)}catch{}aura.remove()};
  },[]);
 
  useEffect(()=>{if(!entered||!hints||tourActive)return;if(localStorage.getItem('urxo-tour-complete')!=='yes'){setTourIndex(0);setPage('Обзор');setTourActive(true)}},[entered]);

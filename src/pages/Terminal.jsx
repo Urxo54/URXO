@@ -49,12 +49,12 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
  useEffect(()=>{drawModeRef.current=drawMode;annotationRef.current=annotation},[drawMode,annotation]);
  const mappedStart=history.findIndex(c=>c.time>=startTime);
  const start=Math.max(2,Math.min(history.length-3,mappedStart<0?history.length-3:mappedStart));
- const visibleEnd=Math.min(history.length,start+cursor+1);
+ const visibleEnd=Math.min(history.length,cursor+1);
  const visibleData=history.slice(0,visibleEnd);
- const current=visibleData[visibleData.length-1]||history[start];
+ const current=history[cursor]||history[start];
  const price=current?.close??0;
  const [marks,setMarks]=useState([]);
- const maxCursor=Math.max(0,history.length-start-1);
+ const maxCursor=start;
  const risk=position?Math.abs(position.entry-position.sl):0;
  const reward=position?Math.abs(position.tp-position.entry):0;
  const rr=risk?reward/risk:0;
@@ -65,6 +65,12 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
   setStartTime(baseHistory[randomIndex]?.time??baseHistory[0]?.time);
   setCursor(0);setPlaying(false);setPosition(null);setPending(null);setClosed([]);setMarks([]);setZones([]);
  },[symbol,session]);
+ useEffect(()=>{
+  const index=history.findIndex(c=>c.time>=startTime);
+  const target=clamp(index<0?history.length-1:index,2,history.length-1);
+  setCursor(target);
+  setPlaying(false);
+ },[history,startTime]);
  useEffect(()=>{
   if(!chartHost.current)return;
   const chart=createChart(chartHost.current,{width:chartHost.current.clientWidth,height:441,layout:{attributionLogo:false,background:{type:ColorType.Solid,color:'#FAF9F5'},textColor:'#77736b',fontFamily:'DM Sans, Arial, sans-serif'},grid:{vertLines:{color:'rgba(26,25,23,.055)'},horzLines:{color:'rgba(26,25,23,.055)'}},crosshair:{mode:CrosshairMode.Normal,vertLine:{color:'#D94318',width:1,style:2,labelBackgroundColor:'#D94318'},horzLine:{color:'#D94318',width:1,style:2,labelBackgroundColor:'#D94318'}},rightPriceScale:{borderColor:'rgba(26,25,23,.15)',scaleMargins:{top:.15,bottom:.15}},timeScale:{borderColor:'rgba(26,25,23,.15)',timeVisible:true,secondsVisible:false,rightOffset:14,barSpacing:9},handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:true},handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:{time:true,price:true},axisDoubleClickReset:true}});
@@ -96,7 +102,7 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
  };
  const advance=()=>{
   if(cursor>=maxCursor){setPlaying(false);return}
-  const next=history[start+cursor+1];setCursor(v=>v+1);
+  const next=history[cursor+1];setCursor(v=>Math.min(maxCursor,v+1));
   let active=position;
   if(pending){
    const touched=next.low<=pending.price&&next.high>=pending.price;
@@ -121,9 +127,9 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
    setPending({...order,price:limit});setNote('Заявка ожидает первого касания цены. Воспроизведение не остановлено.');
   }else{setPosition(order);setNote('Позиция открыта по текущей цене.')}
  };
- const seek=value=>{if(position||pending){setNote('Сначала закрой позицию или отмени отложенную заявку.');return}setPlaying(false);setCursor(value)};
+ const seek=value=>{if(position||pending){setNote('Сначала закрой позицию или отмени отложенную заявку.');return}setPlaying(false);setCursor(clamp(Number(value),0,maxCursor))};
  const stepBack=()=>seek(Math.max(0,cursor-1));
- const stepForward=()=>{setPlaying(false);advance()};
+ const stepForward=()=>{setPlaying(false);if(position||pending)advance();else setNote('Сначала открой сделку или выставь отложенный ордер.')};
  const restart=()=>{setPlaying(false);setPosition(null);setPending(null);setCursor(0);setClosed([]);setAnalysis(false);setSession(v=>v+1)};
  const drawLine=()=>{setDrawMode('line');setAnnotation('');setNote('Кликни по графику на нужной цене, чтобы поставить горизонтальную линию.')};
  const addMark=()=>{const p=Number(annotation);if(Number.isFinite(p)&&p>0){setMarks(v=>[...v,{price:p,text:'УРОВЕНЬ'}]);setAnnotation('');setDrawMode('none');setNote('Уровень добавлен на график.')}};
@@ -135,8 +141,14 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
   if(nextTf===tf)return;
   setPlaying(false);
   setStartTime(current?.time??startTime);
-  setCursor(0);
   setTf(nextTf);
+ };
+ const togglePlayback=()=>{
+  if(playing){setPlaying(false);return}
+  if(!position&&!pending){setNote('Чтобы запустить воспроизведение, сначала открой Long/Short или выставь отложенный ордер.');return}
+  if(cursor>=maxCursor){setNote('График уже дошёл до стартовой свечи. Отмотай его назад, чтобы продолжить.');return}
+  setNote('');
+  setPlaying(true);
  };
  return <section className="terminal-workspace">
   <div className="terminal-main-layout"><aside className="terminal-timeframe-rail" aria-label="Таймфреймы">{TIMEFRAMES.slice().reverse().map(x=><button key={x} className={tf===x?"selected":""} onClick={()=>changeTimeframe(x)}>{x}</button>)}</aside>
@@ -146,9 +158,9 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
     <div className="terminal-chart-bottom"><div><small>ТЕКУЩАЯ ЦЕНА</small><b>{fmt(price)}</b></div><div><small>ПОЗИЦИЯ В ИСТОРИИ</small><b>{Math.round(visibleEnd/history.length*100)}%</b></div></div>
    </article>
    <article className="terminal-playback">
-    <div className="terminal-playback-buttons"><button className="play-main" onClick={()=>setPlaying(v=>!v)} disabled={cursor>=maxCursor}>{playing?'Ⅱ Пауза':'▶ Воспроизвести'}</button><button onClick={stepBack} disabled={cursor===0}>← Назад</button><button onClick={stepForward} disabled={cursor>=maxCursor}>Вперёд →</button><button onClick={restart}>К началу</button></div>
+    <div className="terminal-playback-buttons"><button className="play-main" onClick={togglePlayback}>{playing?'Ⅱ Пауза':'▶ Воспроизвести'}</button><button onClick={stepBack} disabled={cursor===0}>← Назад</button><button onClick={stepForward} disabled={cursor>=maxCursor}>Вперёд →</button><button onClick={restart}>К началу</button></div>
     <div className="terminal-speed">{SPEEDS.map(x=><button key={x} className={speed===x?'selected':''} onClick={()=>setSpeed(x)}>{x}x</button>)}</div>
-    <div className="terminal-scrubber"><input aria-label="Перемотка исторических свечей" type="range" min="0" max={maxCursor} value={cursor} onChange={e=>seek(Number(e.target.value))}/><div><span>НАЗАД</span><span>{cursor+1} / {maxCursor+1}</span><span>ВПЕРЁД</span></div></div>
+    <div className="terminal-scrubber"><input aria-label="Позиция на полной шкале исторических свечей" type="range" min="0" max={history.length-1} value={cursor} onChange={e=>seek(Math.min(Number(e.target.value),maxCursor))}/><div><span>0</span><span>{cursor.toLocaleString('ru-RU')} / {history.length-1 .toLocaleString?.('ru-RU')}</span><span>{history.length-1}</span></div></div>
    </article>
    </div>
    <aside className="terminal-controls-column">

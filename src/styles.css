@@ -557,3 +557,64 @@ body{
 .terminal-drawing-list>button.selected{border-color:var(--orange);background:rgba(217,67,24,.07)}
 .terminal-drawing-list>button span:last-child{color:var(--muted);font-size:8px}
 @media(max-width:650px){.terminal-drawing-stage,.terminal-drawing-stage .terminal-chart-canvas{height:380px;min-height:380px}}
+
+
+/* Terminal: center the complete workspace in the usable viewport */
+.layout main:has(.terminal-workspace){
+  width:100%;
+  max-width:none;
+  min-height:100vh;
+  margin:0;
+  padding:24px 28px 24px 104px!important;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+}
+.layout main:has(.terminal-workspace) .terminal-workspace{
+  width:min(100%,1480px);
+  max-width:1480px;
+  margin:0 auto;
+}
+.terminal-workspace .terminal-main-layout{
+  width:100%;
+  align-items:center;
+  grid-template-columns:42px minmax(0,1fr) 340px;
+  gap:12px;
+}
+.terminal-drawing-stage{
+  position:relative;
+  width:100%;
+  height:441px;
+  min-height:441px;
+  overflow:hidden;
+}
+.terminal-drawing-stage .terminal-chart-canvas{
+  position:relative;
+  z-index:1;
+  width:100%;
+  height:441px;
+  min-height:441px;
+}
+.terminal-drawing-overlay{
+  position:absolute;
+  z-index:3;
+  inset:0;
+  display:block;
+  width:100%;
+  height:100%;
+  overflow:hidden;
+  pointer-events:none;
+}
+@media(max-width:1050px){
+  .layout main:has(.terminal-workspace){padding:20px 16px 30px 92px!important}
+  .terminal-workspace .terminal-main-layout{grid-template-columns:38px minmax(0,1fr) 300px;gap:9px}
+}
+@media(max-width:780px){
+  .layout main:has(.terminal-workspace){align-items:flex-start;padding:18px 12px 28px 86px!important}
+  .terminal-workspace .terminal-main-layout{grid-template-columns:1fr}
+  .terminal-workspace .terminal-timeframe-rail{grid-row:auto}
+  .terminal-drawing-stage,.terminal-drawing-stage .terminal-chart-canvas{height:380px;min-height:380px}
+}
+@media(max-width:580px){
+  .layout main:has(.terminal-workspace){padding-left:78px!important;padding-right:8px!important}
+}

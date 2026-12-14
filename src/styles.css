@@ -514,13 +514,10 @@ body{
 .urxo-cursor-aura.is-visible{opacity:1}
 @media(hover:none){.urxo-cursor-aura{display:none}}
 
-/* Terminal workspace: remove redundant page header and lift the chart */
-.layout main:has(.terminal-workspace){padding-top:12px}
-.layout main:has(.terminal-workspace) .terminal-workspace{margin-top:0}
+/* Center the terminal workspace vertically in the available screen */
+.layout main:has(.terminal-workspace){min-height:100vh;box-sizing:border-box;display:flex;align-items:center;padding-top:0;padding-bottom:0}
+.layout main:has(.terminal-workspace) .terminal-workspace{width:100%;margin:0 auto}
 .terminal-workspace .terminal-main-layout{margin-top:0}
-.terminal-workspace .terminal-tv-chart .terminal-chart-canvas{height:620px}
-.terminal-workspace .terminal-chart-card{padding-top:12px}
-@media(max-width:650px){.terminal-workspace .terminal-tv-chart .terminal-chart-canvas{height:380px}}
 
 /* Compact vertical timeframe selector beside the chart */
 .terminal-main-layout{grid-template-columns:42px minmax(0,1fr) 340px;gap:12px}

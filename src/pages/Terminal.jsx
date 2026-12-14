@@ -61,8 +61,10 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
  const clearLines=()=>{if(chartRef.current){priceLines.current.forEach(x=>{try{candleRef.current?.removePriceLine(x)}catch{}})}priceLines.current=[]};
  const addLine=(value,color,title)=>{if(!candleRef.current||!Number.isFinite(value))return;const line=candleRef.current.createPriceLine({price:value,color,lineWidth:2,lineStyle:2,axisLabelVisible:true,title});priceLines.current.push(line)};
  useEffect(()=>{
-  setStartIndex(Math.floor(history.length*(.1+Math.random()*.8)));setCursor(0);setPlaying(false);setPosition(null);setPending(null);setClosed([]);setMarks([]);setZones([]);
- },[symbol,tf,session]);
+  const randomIndex=Math.floor(baseHistory.length*(.1+Math.random()*.8));
+  setStartTime(baseHistory[randomIndex]?.time??baseHistory[0]?.time);
+  setCursor(0);setPlaying(false);setPosition(null);setPending(null);setClosed([]);setMarks([]);setZones([]);
+ },[symbol,session]);
  useEffect(()=>{
   if(!chartHost.current)return;
   const chart=createChart(chartHost.current,{width:chartHost.current.clientWidth,height:441,layout:{attributionLogo:false,background:{type:ColorType.Solid,color:'#FAF9F5'},textColor:'#77736b',fontFamily:'DM Sans, Arial, sans-serif'},grid:{vertLines:{color:'rgba(26,25,23,.055)'},horzLines:{color:'rgba(26,25,23,.055)'}},crosshair:{mode:CrosshairMode.Normal,vertLine:{color:'#D94318',width:1,style:2,labelBackgroundColor:'#D94318'},horzLine:{color:'#D94318',width:1,style:2,labelBackgroundColor:'#D94318'}},rightPriceScale:{borderColor:'rgba(26,25,23,.15)',scaleMargins:{top:.15,bottom:.15}},timeScale:{borderColor:'rgba(26,25,23,.15)',timeVisible:true,secondsVisible:false,rightOffset:14,barSpacing:9},handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:true},handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:{time:true,price:true},axisDoubleClickReset:true}});
@@ -129,6 +131,13 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
  const zoomIn=()=>chartRef.current?.timeScale().applyOptions({barSpacing:14});
  const zoomOut=()=>chartRef.current?.timeScale().applyOptions({barSpacing:6});
  const resetView=()=>{if(visibleData.length)chartRef.current?.timeScale().setVisibleLogicalRange({from:Math.max(0,visibleData.length-120),to:visibleData.length+14})};
+ const changeTimeframe=nextTf=>{
+  if(nextTf===tf)return;
+  setPlaying(false);
+  setStartTime(current?.time??startTime);
+  setCursor(0);
+  setTf(nextTf);
+ };
  return <section className="terminal-workspace">
   <div className="terminal-main-layout"><aside className="terminal-timeframe-rail" aria-label="Таймфреймы">{TIMEFRAMES.slice().reverse().map(x=><button key={x} className={tf===x?"selected":""} onClick={()=>changeTimeframe(x)}>{x}</button>)}</aside>
    <div className="terminal-chart-column"><article className="terminal-chart-card">

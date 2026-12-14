@@ -529,3 +529,12 @@ body{
 .terminal-workspace .terminal-chart-card{padding-top:12px}
 @media(max-width:1050px){.terminal-main-layout{grid-template-columns:40px minmax(0,1fr) 300px;gap:10px}}
 @media(max-width:780px){.terminal-main-layout{grid-template-columns:1fr}.terminal-timeframe-rail{grid-row:1;flex-direction:row;flex-wrap:wrap;justify-content:flex-start}.terminal-timeframe-rail button{padding:8px 9px}.terminal-workspace .terminal-tv-chart .terminal-chart-canvas{height:380px;min-height:380px}}
+
+/* Playback requires an active trade */
+.terminal-warning-backdrop{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;padding:20px;background:rgba(26,25,23,.48);backdrop-filter:blur(5px)}
+.terminal-warning-modal{width:min(100%,420px);padding:30px;background:#FAF9F5;border:1px solid rgba(26,25,23,.18);border-radius:16px;box-shadow:0 24px 80px rgba(0,0,0,.2);text-align:center;color:#1A1917}
+.terminal-warning-mark{display:grid;place-items:center;width:42px;height:42px;margin:0 auto 17px;border-radius:50%;background:rgba(217,67,24,.12);color:#D94318;font:700 24px 'DM Sans',Arial,sans-serif}
+.terminal-warning-eyebrow{color:#D94318;font:700 9px 'DM Mono',monospace;letter-spacing:.13em}
+.terminal-warning-modal h2{margin:10px 0;font-size:21px}
+.terminal-warning-modal p{margin:0 auto 22px;max-width:330px;color:#77736b;font-size:12px;line-height:1.6}
+.terminal-warning-modal button{min-width:130px;padding:11px 20px;border:0;border-radius:7px;background:#1A1917;color:#FAF9F5;font-size:11px;font-weight:700;cursor:pointer}

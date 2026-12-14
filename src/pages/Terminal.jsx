@@ -129,7 +129,7 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
  };
  const seek=value=>{if(position||pending){setNote('Сначала закрой позицию или отмени отложенную заявку.');return}setPlaying(false);setCursor(clamp(Number(value),0,maxCursor))};
  const stepBack=()=>seek(Math.max(0,cursor-1));
- const stepForward=()=>{setPlaying(false);if(position||pending)advance();else setNote('Сначала открой сделку или выставь отложенный ордер.')};
+ const stepForward=()=>{setPlaying(false);if(position||pending||cursor<maxCursor)advance();else setNote('Сначала открой сделку или выставь отложенный ордер.')};
  const restart=()=>{setPlaying(false);setPosition(null);setPending(null);setCursor(0);setClosed([]);setAnalysis(false);setSession(v=>v+1)};
  const drawLine=()=>{setDrawMode('line');setAnnotation('');setNote('Кликни по графику на нужной цене, чтобы поставить горизонтальную линию.')};
  const addMark=()=>{const p=Number(annotation);if(Number.isFinite(p)&&p>0){setMarks(v=>[...v,{price:p,text:'УРОВЕНЬ'}]);setAnnotation('');setDrawMode('none');setNote('Уровень добавлен на график.')}};
@@ -145,8 +145,11 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
  };
  const togglePlayback=()=>{
   if(playing){setPlaying(false);return}
-  if(!position&&!pending){setNote('Чтобы запустить воспроизведение, сначала открой Long/Short или выставь отложенный ордер.');return}
-  if(cursor>=maxCursor){setNote('График уже дошёл до стартовой свечи. Отмотай его назад, чтобы продолжить.');return}
+  if(cursor>=maxCursor){
+   if(!position&&!pending){setNote('Чтобы запустить воспроизведение, сначала открой Long/Short или выставь отложенный ордер.');return}
+   setNote('График уже дошёл до стартовой свечи. Отмотай его назад, чтобы продолжить.');
+   return;
+  }
   setNote('');
   setPlaying(true);
  };

@@ -513,3 +513,11 @@ body{
 .urxo-cursor-aura{position:fixed;left:-500px;top:-500px;width:340px;height:340px;border-radius:50%;pointer-events:none;z-index:2147483647;transform:translate(-50%,-50%);background:radial-gradient(circle,rgba(217,67,24,.23) 0%,rgba(217,67,24,.15) 18%,rgba(217,67,24,.075) 42%,rgba(217,67,24,.025) 62%,transparent 74%);filter:blur(12px);opacity:0;transition:opacity .18s ease;will-change:left,top}
 .urxo-cursor-aura.is-visible{opacity:1}
 @media(hover:none){.urxo-cursor-aura{display:none}}
+
+/* Terminal workspace: remove redundant page header and lift the chart */
+.layout main:has(.terminal-workspace){padding-top:12px}
+.layout main:has(.terminal-workspace) .terminal-workspace{margin-top:0}
+.terminal-workspace .terminal-main-layout{margin-top:0}
+.terminal-workspace .terminal-tv-chart .terminal-chart-canvas{height:620px}
+.terminal-workspace .terminal-chart-card{padding-top:12px}
+@media(max-width:650px){.terminal-workspace .terminal-tv-chart .terminal-chart-canvas{height:380px}}

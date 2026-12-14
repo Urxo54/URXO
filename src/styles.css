@@ -521,3 +521,14 @@ body{
 .terminal-workspace .terminal-tv-chart .terminal-chart-canvas{height:620px}
 .terminal-workspace .terminal-chart-card{padding-top:12px}
 @media(max-width:650px){.terminal-workspace .terminal-tv-chart .terminal-chart-canvas{height:380px}}
+
+/* Compact vertical timeframe selector beside the chart */
+.terminal-main-layout{grid-template-columns:42px minmax(0,1fr) 340px;gap:12px}
+.terminal-timeframe-rail{display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:7px 4px;border:1px solid rgba(255,255,255,.82);border-radius:14px;background:rgba(250,249,245,.56);backdrop-filter:blur(20px);box-shadow:0 12px 30px rgba(57,43,29,.055),inset 0 1px 0 #fff}
+.terminal-timeframe-rail button{border:0;border-radius:7px;background:transparent;color:var(--muted);padding:7px 2px;font:9px 'DM Mono';cursor:pointer}
+.terminal-timeframe-rail button:hover{color:var(--orange);background:rgba(217,67,24,.07)}
+.terminal-timeframe-rail button.selected{background:var(--ink);color:var(--paper);box-shadow:0 3px 9px rgba(26,25,23,.12)}
+.terminal-workspace .terminal-tv-chart .terminal-chart-canvas{height:441px;min-height:441px}
+.terminal-workspace .terminal-chart-card{padding-top:12px}
+@media(max-width:1050px){.terminal-main-layout{grid-template-columns:40px minmax(0,1fr) 300px;gap:10px}}
+@media(max-width:780px){.terminal-main-layout{grid-template-columns:1fr}.terminal-timeframe-rail{grid-row:1;flex-direction:row;flex-wrap:wrap;justify-content:flex-start}.terminal-timeframe-rail button{padding:8px 9px}.terminal-workspace .terminal-tv-chart .terminal-chart-canvas{height:380px;min-height:380px}}

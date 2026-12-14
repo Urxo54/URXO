@@ -78,7 +78,8 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
   if(!candleRef.current||!chartRef.current||!visibleData.length)return;
   clearLines();candleRef.current.setData(visibleData);
   const lastLogical=visibleData.length-1;
-  chartRef.current.timeScale().setVisibleLogicalRange({from:Math.max(0,lastLogical-55),to:lastLogical+55});
+  const barsAround=Math.min(55,lastLogical);
+  chartRef.current.timeScale().setVisibleLogicalRange({from:lastLogical-barsAround,to:lastLogical+barsAround});
   if(position){addLine(position.entry,'#1A1917','ENTRY');addLine(position.sl,'#D94318','SL');addLine(position.tp,'#0E8A55','TP')}
   if(pending)addLine(pending.price,'#D18B18','LIMIT');
   marks.forEach(m=>addLine(m.price,'#77736b',m.text||'MARK'));

@@ -155,7 +155,9 @@ const s9 = makeBrandSc('s9');
 const btnEnter = c('button', 'm', 'ПРОДОЛЖИТЬ →'); btnEnter.id = 'btnEnter';
 btnEnter.style.cssText = 'margin-top:28px;padding:16px 36px;background:#1A1917;color:#F3F1EC;border:none;border-radius:4px;font-weight:800;font-size:13px;letter-spacing:2px;cursor:pointer';
 s9.appendChild(btnEnter);
-intro.append(s1, s2, s3, s4, s5, s8, s9);
+const btnSkip = c('button', 'm', 'ПРОПУСТИТЬ →'); btnSkip.id = 'btnSkip';
+btnSkip.style.cssText = 'position:fixed;top:28px;right:32px;z-index:10001;padding:11px 17px;background:rgba(250,249,245,.78);backdrop-filter:blur(14px);border:1px solid rgba(26,25,23,.18);border-radius:7px;color:#1A1917;font-size:11px;font-weight:800;letter-spacing:1px;cursor:pointer;transition:background .2s,border-color .2s';
+intro.append(s1, s2, s3, s4, s5, s8, s9, btnSkip);
 const p1 = t1.querySelector('.fly');
 const p2 = t2.querySelector('.fly');
 
@@ -252,7 +254,7 @@ curP = 14; thm.style.left = cur.style.left = '14%'; dt.textContent = '2018.01.01
 bal.textContent = '100';
 t1.className = 'trd'; t2.className = 'trd';
 p1.className = 'fly m'; p2.className = 'fly m';
-const go = id => document.querySelectorAll('.sc').forEach(e => e.classList.toggle('on', e.id === id));
+const go = id => { document.querySelectorAll('.sc').forEach(e => e.classList.toggle('on', e.id === id)); if(id==='s9') btnSkip.hidden=true; };
 const at = (ms, fn) => timers.push(setTimeout(fn, ms));
 go('s1');
 at(400, () => { orb.style.transform = 'rotate(160deg) scale(1.2)'; prt.style.transform = 'scale(46)'; });
@@ -273,6 +275,12 @@ at(8750, () => { iw.style.color = '#D94318'; iw.textContent = 'ОТРАБАТЫ�
 at(9050, () => { iw.style.color = '#1A1917'; iw.textContent = 'БЕЗ РИСКА.'; });
 at(9400, () => go('s9'));
 }
+btnSkip.onclick=()=>{
+ timers.forEach(clearTimeout); timers=[];
+ clearInterval(candleInt);
+ document.querySelectorAll('.sc').forEach(e=>e.classList.toggle('on',e.id==='s9'));
+ btnSkip.hidden=true;
+};
 startIntro();
 const appStyle = document.createElement('style');
 appStyle.textContent = `

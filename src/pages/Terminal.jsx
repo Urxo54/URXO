@@ -93,7 +93,7 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
    if(time==null)return;
    const p=series.coordinateToPrice(param.point.y);
    if(!Number.isFinite(p))return;
-   const point={time,logical,price:p};
+   const point={time,logical,price:p,x:param.point.x,y:param.point.y};
    if(mode==='hline'||mode==='vline'||mode==='text'){const text=mode==='text'?(annotationRef.current.trim()||'Заметка'):'';setDrawings(v=>[...v,{id:Date.now()+Math.random(),type:mode,points:[point],text}]);setSelectedDrawing(null);setDrawMode('cursor');setNote('Рисунок добавлен на график.');return;}
    if(!draftPointRef.current){draftPointRef.current=point;setDraftPoint(point);setNote('Первая точка установлена. Кликни по графику ещё раз.');return;}
    setDrawings(v=>[...v,{id:Date.now()+Math.random(),type:mode,points:[draftPointRef.current,point],text:''}]);draftPointRef.current=null;setDraftPoint(null);setSelectedDrawing(null);setDrawMode('cursor');setNote('Рисунок добавлен на график.');
@@ -162,8 +162,12 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
    if(!ts||!series||!Array.isArray(d?.points)||!d.points.length)return null;
    const result=d.points.map(p=>{
     if(!p||!Number.isFinite(Number(p.price)))return null;
-    const x=Number.isFinite(p.logical)?ts.logicalToCoordinate(p.logical):ts.timeToCoordinate(p.time);
-    const y=series.priceToCoordinate(Number(p.price));
+    // Prefer live chart coordinates so drawings follow pan/zoom; retain the
+    // click coordinates as a safe first-frame fallback if the scale has no mapping yet.
+    const mappedX=Number.isFinite(p.logical)?ts.logicalToCoordinate(p.logical):null;
+    const mappedY=series.priceToCoordinate(Number(p.price));
+    const x=Number.isFinite(mappedX)?mappedX:Number.isFinite(p.x)?p.x:null;
+    const y=Number.isFinite(mappedY)?mappedY:Number.isFinite(p.y)?p.y:null;
     return Number.isFinite(x)&&Number.isFinite(y)?{x,y}:null;
    });
    return result.every(Boolean)?result:null;

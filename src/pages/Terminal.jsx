@@ -145,15 +145,16 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
  };
  const togglePlayback=()=>{
   if(playing){setPlaying(false);return}
-  if(!position&&!pending){
-   setPlaying(false);
-   setShowPlaybackWarning(true);
-   return;
-  }
   if(cursor>=maxCursor){
+   setPlaying(false);
+   if(!position&&!pending){
+    setShowPlaybackWarning(true);
+    return;
+   }
    setNote('График уже дошёл до стартовой свечи. Отмотай его назад, чтобы продолжить.');
    return;
   }
+  setShowPlaybackWarning(false);
   setNote('');
   setPlaying(true);
  };

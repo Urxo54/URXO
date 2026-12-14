@@ -65,7 +65,7 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
  useEffect(()=>{
   const randomIndex=Math.floor(baseHistory.length*(.1+Math.random()*.8));
   setStartTime(baseHistory[randomIndex]?.time??baseHistory[0]?.time);
-  setCursor(0);setPlaying(false);setPosition(null);setPending(null);setClosed([]);setMarks([]);setZones([]);
+  setCursor(0);setPlaying(false);setPosition(null);setPending(null);setClosed([]);setMarks([]);setZones([]);setDrawings([]);setDraftPoint(null);setSelectedDrawing(null);setDrawMode('cursor');
  },[symbol,session]);
  useEffect(()=>{
   const index=history.findIndex(c=>c.time>=startTime);

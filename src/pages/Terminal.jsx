@@ -46,6 +46,7 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
  const baseHistory=useMemo(()=>makeBaseHistory(symbol),[symbol,session]);
  const history=useMemo(()=>aggregate(baseHistory,tf),[baseHistory,tf]);
  const historyRef=useRef(history);historyRef.current=history;
+ const visibleDataRef=useRef(visibleData);visibleDataRef.current=visibleData;
  const tfRef=useRef(tf);tfRef.current=tf;
  const [startTime,setStartTime]=useState(()=>baseHistory[Math.floor(baseHistory.length*.35)]?.time??baseHistory[0]?.time);
  const [cursor,setCursor]=useState(0),[slInput,setSlInput]=useState(''),[tpInput,setTpInput]=useState(''),[limitInput,setLimitInput]=useState('');
@@ -109,7 +110,7 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
   chartRef.current=chart;candleRef.current=series;
   const onChartClick=param=>{
    if(!param?.point)return;const mode=drawModeRef.current;if(mode==='cursor'&&editDrawingRef.current==null){const hit=drawingHitTest(param.point.x,param.point.y);setSelectedDrawing(hit);selectedDrawingRef.current=hit;if(hit!=null){const d=drawingsRef.current.find(x=>x.id===hit);if(d?.type==='text'&&window.__urxoLastDrawingClick===hit){setNoteAnchor(d.points[0]);setNoteDraft(d.text||'');setEditingTextId(d.id);setNoteModal(true);window.__urxoLastDrawingClick=null}else window.__urxoLastDrawingClick=hit;}return;}
-   const point=createChartAnchor({chart,series,point:param.point,timeframeSeconds:tfSeconds[tfRef.current],data:historyRef.current});
+   const point=createChartAnchor({chart,series,point:param.point,timeframeSeconds:tfSeconds[tfRef.current],data:visibleDataRef.current});
    if(!point)return;
    if(editDrawingRef.current!=null){const id=editDrawingRef.current,index=editPointIndexRef.current;const target=drawingsRef.current.find(x=>x.id===id);if(!target)return;const nextPoints=target.points.map((p,i)=>i===index?point:p);setDrawings(v=>v.map(x=>x.id===id?{...x,points:nextPoints}:x));if(target.points.length>1&&index===0){editPointIndexRef.current=1;setEditPointIndex(1);setNote('Первая точка изменена. Укажи новую вторую точку.');}else{editDrawingRef.current=null;editPointIndexRef.current=null;setEditDrawingId(null);setEditPointIndex(null);setDrawMode('cursor');setNote('Положение рисунка обновлено.');}return;}
    if(mode==='hline'||mode==='vline'){setDrawings(v=>[...v,{id:Date.now()+Math.random(),type:mode,points:[point],text:''}]);setSelectedDrawing(null);setDrawMode('cursor');setNote('Рисунок добавлен на график.');return;}
@@ -130,7 +131,7 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
   };
   const onChartMove=param=>{
    if(!draftPointRef.current||!param?.point)return;
-   const preview=createChartAnchor({chart,series,point:param.point,timeframeSeconds:tfSeconds[tf]});
+   const preview=createChartAnchor({chart,series,point:param.point,timeframeSeconds:tfSeconds[tfRef.current],data:visibleDataRef.current});
    if(preview)setDraftPoint({...draftPointRef.current,preview});
   };
   chart.subscribeClick(onChartClick);
@@ -155,7 +156,7 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
    const hit=drawingHitTest(p.x,p.y);
    if(!drag&&hit!=null){
     const d=drawingsRef.current.find(x=>x.id===hit);
-    const start=createChartAnchor({chart,series,point:p,timeframeSeconds:tfSeconds[tf]});
+    const start=createChartAnchor({chart,series,point:p,timeframeSeconds:tfSeconds[tfRef.current],data:visibleDataRef.current});
     if(d&&start)drag={id:hit,mode:'move',start,originalPoints:d.points.map(q=>({...q}))};
     setSelectedDrawing(hit);selectedDrawingRef.current=hit;
    }
@@ -168,7 +169,7 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
   const onDrawingPointerMove=e=>{
    const drag=dragHandleRef.current;
    if(!drag)return;
-   const p=pointFromEvent(e),anchor=createChartAnchor({chart,series,point:p,timeframeSeconds:tfSeconds[tf]});
+   const p=pointFromEvent(e),anchor=createChartAnchor({chart,series,point:p,timeframeSeconds:tfSeconds[tfRef.current],data:visibleDataRef.current});
    if(!anchor)return;
    if(drag.mode==='point'){
     const {id,index}=drag;
@@ -254,16 +255,16 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
    const width=Math.max(1,Math.min(hostWidth,chart.timeScale().width()));
    const timeScaleHeight=typeof chart.timeScale().height==='function'?chart.timeScale().height():30;
    const height=Math.max(1,hostHeight-timeScaleHeight);
-   const next=projectDrawings({chart,series,drawings,data:historyRef.current}).map(item=>({...item,width,height}));
+   const next=projectDrawings({chart,series,drawings,data:visibleDataRef.current}).map(item=>({...item,width,height}));
    setDrawingArea({width,height});
    setRenderedDrawings(next);
-   setRenderedDraft(draftPoint?{...projectAnchor({chart,series,anchor:draftPoint.preview||draftPoint,data:historyRef.current}),first:projectAnchor({chart,series,anchor:draftPoint,data:historyRef.current})}:null);
+   setRenderedDraft(draftPoint?{...projectAnchor({chart,series,anchor:draftPoint.preview||draftPoint,data:visibleDataRef.current}),first:projectAnchor({chart,series,anchor:draftPoint,data:visibleDataRef.current})}:null);
   }catch(error){
    console.error('URXO drawing render failed:',error);
    setRenderedDrawings([]);
    setRenderedDraft(null);
   }
- },[drawings,draftPoint,viewVersion,selectedDrawing]);
+ },[drawings,draftPoint,viewVersion,selectedDrawing,visibleData]);
  const zoomIn=()=>chartRef.current?.timeScale().applyOptions({barSpacing:14});
  const zoomOut=()=>chartRef.current?.timeScale().applyOptions({barSpacing:6});
  const resetView=()=>{if(visibleData.length)chartRef.current?.timeScale().setVisibleLogicalRange({from:Math.max(0,visibleData.length-120),to:visibleData.length+14})};

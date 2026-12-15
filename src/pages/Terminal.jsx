@@ -1,5 +1,6 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {createChart,CandlestickSeries,ColorType,CrosshairMode} from 'lightweight-charts';
+import { createChartAnchor, projectDrawings } from '../drawing/DrawingEngine.js';
 
 const TIMEFRAMES=['MN1','W1','D1','H12','H8','H6','H4','H2','H1','M30','M15','M5','M1'];
 const SPEEDS=[1,2,5,10];
@@ -81,20 +82,8 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
   chartRef.current=chart;candleRef.current=series;
   const onChartClick=param=>{
    if(!param?.point)return;const mode=drawModeRef.current;if(mode==='cursor')return;
-   // Anchor drawings to logical candle positions, including the empty future area.
-   const scale=chart.timeScale();
-   const logical=scale.coordinateToLogical(param.point.x);
-   if(!Number.isFinite(logical))return;
-   const data=series.data();
-   const index=Math.max(0,Math.round(logical));
-   const last=data[data.length-1];
-   const prev=data[data.length-2];
-   const interval=prev&&typeof last?.time==='number'&&typeof prev.time==='number'?Math.max(1,last.time-prev.time):tfSeconds[tf];
-   const time=index<data.length?data[index]?.time:last?.time+Math.max(0,index-(data.length-1))*interval;
-   if(time==null)return;
-   const p=series.coordinateToPrice(param.point.y);
-   if(!Number.isFinite(p))return;
-   const point={time,logical,price:p};
+   const point=createChartAnchor({chart,series,point:param.point,timeframeSeconds:tfSeconds[tf]});
+   if(!point)return;
    if(mode==='hline'||mode==='vline'||mode==='text'){const text=mode==='text'?(annotationRef.current.trim()||'Заметка'):'';setDrawings(v=>[...v,{id:Date.now()+Math.random(),type:mode,points:[point],text}]);setSelectedDrawing(null);setDrawMode('cursor');setNote('Рисунок добавлен на график.');return;}
    if(!draftPointRef.current){draftPointRef.current=point;setDraftPoint(point);setNote('Первая точка установлена. Кликни по графику ещё раз.');return;}
    setDrawings(v=>[...v,{id:Date.now()+Math.random(),type:mode,points:[draftPointRef.current,point],text:''}]);draftPointRef.current=null;setDraftPoint(null);setSelectedDrawing(null);setDrawMode('cursor');setNote('Рисунок добавлен на график.');
@@ -163,13 +152,7 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
   try{
    const width=Math.max(1,chart.timeScale().width());
    const height=Math.max(1,host.clientHeight||host.getBoundingClientRect().height||1);
-   const project=point=>{
-    if(!point||!Number.isFinite(point.logical)||!Number.isFinite(point.price))return null;
-    const x=chart.timeScale().logicalToCoordinate(point.logical);
-    const y=series.priceToCoordinate(point.price);
-    return Number.isFinite(x)&&Number.isFinite(y)?{x,y}:null;
-   };
-   const next=drawings.map(d=>({drawing:d,points:d.points.map(project),width,height})).filter(item=>item.points.length&&item.points.every(Boolean));
+   const next=projectDrawings({chart,series,drawings}).map(item=>({...item,width,height}));
    setDrawingArea({width,height});
    setRenderedDrawings(next);
    setRenderedDraft(draftPoint?project(draftPoint):null);

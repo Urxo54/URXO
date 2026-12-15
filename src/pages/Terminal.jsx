@@ -167,7 +167,7 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
   const chart=chartRef.current,series=candleRef.current,host=chartHost.current;
   if(!chart||!series||!host){setRenderedDrawings([]);setRenderedDraft(null);return}
   try{
-   const width=Math.max(1,chart.timeScale().width());
+   const width=Math.max(1,host.clientWidth||host.getBoundingClientRect().width||chart.timeScale().width());
    const height=Math.max(1,host.clientHeight||host.getBoundingClientRect().height||1);
    const next=projectDrawings({chart,series,drawings}).map(item=>({...item,width,height}));
    setDrawingArea({width,height});

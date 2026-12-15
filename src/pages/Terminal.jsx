@@ -45,8 +45,6 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
  const chartHost=useRef(null),chartRef=useRef(null),candleRef=useRef(null),priceLines=useRef([]),drawModeRef=useRef('cursor'),annotationRef=useRef('');
  const baseHistory=useMemo(()=>makeBaseHistory(symbol),[symbol,session]);
  const history=useMemo(()=>aggregate(baseHistory,tf),[baseHistory,tf]);
- const historyRef=useRef(history);historyRef.current=history;
- const tfRef=useRef(tf);tfRef.current=tf;
  const [startTime,setStartTime]=useState(()=>baseHistory[Math.floor(baseHistory.length*.35)]?.time??baseHistory[0]?.time);
  const [cursor,setCursor]=useState(0),[slInput,setSlInput]=useState(''),[tpInput,setTpInput]=useState(''),[limitInput,setLimitInput]=useState('');
  const [closed,setClosed]=useState([]),[zones,setZones]=useState([]);
@@ -60,7 +58,6 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
  const start=Math.max(0,Math.min(Math.max(0,history.length-1),mappedStart<0?history.length-1:mappedStart));
  const visibleEnd=Math.min(history.length,cursor+1);
  const visibleData=useMemo(()=>history.slice(0,visibleEnd),[history,visibleEnd]);
- const visibleDataRef=useRef(visibleData);visibleDataRef.current=visibleData;
  const current=history[cursor]||history[start];
  const price=current?.close??0;
  const [marks,setMarks]=useState([]);
@@ -110,7 +107,7 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
   chartRef.current=chart;candleRef.current=series;
   const onChartClick=param=>{
    if(!param?.point)return;const mode=drawModeRef.current;if(mode==='cursor'&&editDrawingRef.current==null){const hit=drawingHitTest(param.point.x,param.point.y);setSelectedDrawing(hit);selectedDrawingRef.current=hit;if(hit!=null){const d=drawingsRef.current.find(x=>x.id===hit);if(d?.type==='text'&&window.__urxoLastDrawingClick===hit){setNoteAnchor(d.points[0]);setNoteDraft(d.text||'');setEditingTextId(d.id);setNoteModal(true);window.__urxoLastDrawingClick=null}else window.__urxoLastDrawingClick=hit;}return;}
-   const point=createChartAnchor({chart,series,point:param.point,timeframeSeconds:tfSeconds[tfRef.current],data:visibleDataRef.current});
+   const point=createChartAnchor({chart,series,point:param.point,timeframeSeconds:tfSeconds[tf]});
    if(!point)return;
    if(editDrawingRef.current!=null){const id=editDrawingRef.current,index=editPointIndexRef.current;const target=drawingsRef.current.find(x=>x.id===id);if(!target)return;const nextPoints=target.points.map((p,i)=>i===index?point:p);setDrawings(v=>v.map(x=>x.id===id?{...x,points:nextPoints}:x));if(target.points.length>1&&index===0){editPointIndexRef.current=1;setEditPointIndex(1);setNote('Первая точка изменена. Укажи новую вторую точку.');}else{editDrawingRef.current=null;editPointIndexRef.current=null;setEditDrawingId(null);setEditPointIndex(null);setDrawMode('cursor');setNote('Положение рисунка обновлено.');}return;}
    if(mode==='hline'||mode==='vline'){setDrawings(v=>[...v,{id:Date.now()+Math.random(),type:mode,points:[point],text:''}]);setSelectedDrawing(null);setDrawMode('cursor');setNote('Рисунок добавлен на график.');return;}
@@ -175,9 +172,9 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
     const {id,index}=drag;
     setDrawings(v=>v.map(d=>d.id===id?{...d,points:d.points.map((q,i)=>i===index?anchor:q)}:d));
    }else{
-    const deltaTime=anchor.time-drag.start.time;
+    const deltaLogical=anchor.logical-drag.start.logical;
     const deltaPrice=anchor.price-drag.start.price;
-    setDrawings(v=>v.map(d=>d.id===drag.id?{...d,points:drag.originalPoints.map(q=>({...q,time:q.time+deltaTime,logical:q.logical+deltaTime/Math.max(1,tfSeconds[tf]),price:q.price+deltaPrice}))}:d));
+    setDrawings(v=>v.map(d=>d.id===drag.id?{...d,points:drag.originalPoints.map(q=>({...q,logical:q.logical+deltaLogical,price:q.price+deltaPrice}))}:d));
    }
    setViewVersion(v=>v+1);
   };
@@ -255,16 +252,16 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
    const width=Math.max(1,Math.min(hostWidth,chart.timeScale().width()));
    const timeScaleHeight=typeof chart.timeScale().height==='function'?chart.timeScale().height():30;
    const height=Math.max(1,hostHeight-timeScaleHeight);
-   const next=projectDrawings({chart,series,drawings,data:visibleDataRef.current}).map(item=>({...item,width,height}));
+   const next=projectDrawings({chart,series,drawings}).map(item=>({...item,width,height}));
    setDrawingArea({width,height});
    setRenderedDrawings(next);
-   setRenderedDraft(draftPoint?{...projectAnchor({chart,series,anchor:draftPoint.preview||draftPoint,data:visibleDataRef.current}),first:projectAnchor({chart,series,anchor:draftPoint,data:visibleDataRef.current})}:null);
+   setRenderedDraft(draftPoint?{...projectAnchor({chart,series,anchor:draftPoint.preview||draftPoint}),first:projectAnchor({chart,series,anchor:draftPoint})}:null);
   }catch(error){
    console.error('URXO drawing render failed:',error);
    setRenderedDrawings([]);
    setRenderedDraft(null);
   }
- },[drawings,draftPoint,viewVersion,selectedDrawing,visibleData]);
+ },[drawings,draftPoint,viewVersion,selectedDrawing]);
  const zoomIn=()=>chartRef.current?.timeScale().applyOptions({barSpacing:14});
  const zoomOut=()=>chartRef.current?.timeScale().applyOptions({barSpacing:6});
  const resetView=()=>{if(visibleData.length)chartRef.current?.timeScale().setVisibleLogicalRange({from:Math.max(0,visibleData.length-120),to:visibleData.length+14})};

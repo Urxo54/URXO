@@ -54,7 +54,8 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
  renderedDrawingsRef.current=renderedDrawings;selectedDrawingRef.current=selectedDrawing;
  useEffect(()=>{drawModeRef.current=drawMode;annotationRef.current=annotation;draftPointRef.current=draftPoint;drawingsRef.current=drawings;editDrawingRef.current=editDrawingId;editPointIndexRef.current=editPointIndex},[drawMode,annotation,draftPoint,drawings,editDrawingId,editPointIndex]);
  const mappedStart=history.findIndex(c=>c.time>=startTime);
- const start=Math.max(2,Math.min(history.length-3,mappedStart<0?history.length-3:mappedStart));
+ // Monthly history can contain only a few bars; never clamp beyond its valid indexes.
+ const start=Math.max(0,Math.min(Math.max(0,history.length-1),mappedStart<0?history.length-1:mappedStart));
  const visibleEnd=Math.min(history.length,cursor+1);
  const visibleData=useMemo(()=>history.slice(0,visibleEnd),[history,visibleEnd]);
  const current=history[cursor]||history[start];
@@ -73,7 +74,7 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
  },[symbol,session]);
  useEffect(()=>{
   const index=history.findIndex(c=>c.time>=startTime);
-  const target=clamp(index<0?history.length-1:index,2,history.length-1);
+  const target=clamp(index<0?history.length-1:index,0,Math.max(0,history.length-1));
   setCursor(target);
   setPlaying(false);
  },[history,startTime]);
@@ -171,9 +172,9 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
     const {id,index}=drag;
     setDrawings(v=>v.map(d=>d.id===id?{...d,points:d.points.map((q,i)=>i===index?anchor:q)}:d));
    }else{
-    const deltaLogical=anchor.logical-drag.start.logical;
+    const deltaTime=anchor.time-drag.start.time;
     const deltaPrice=anchor.price-drag.start.price;
-    setDrawings(v=>v.map(d=>d.id===drag.id?{...d,points:drag.originalPoints.map(q=>({...q,logical:q.logical+deltaLogical,price:q.price+deltaPrice}))}:d));
+    setDrawings(v=>v.map(d=>d.id===drag.id?{...d,points:drag.originalPoints.map(q=>({...q,time:q.time+deltaTime,logical:q.logical+deltaTime/Math.max(1,tfSeconds[tf]),price:q.price+deltaPrice}))}:d));
    }
    setViewVersion(v=>v+1);
   };

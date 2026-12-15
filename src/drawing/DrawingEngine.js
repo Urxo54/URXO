@@ -33,12 +33,28 @@ export function createChartAnchor({ chart, series, point, timeframeSeconds }) {
   if (!Number.isFinite(logical)) return null;
   const data = series.data();
   if (!data.length) return null;
-  const index = Math.max(0, Math.min(data.length - 1, Math.round(logical)));
-  const candle = data[index];
   const price = series.coordinateToPrice(point.y);
-  if (!candle || !Number.isFinite(price)) return null;
+  if (!Number.isFinite(price)) return null;
+
+  // Keep the full logical coordinate: the empty chart area to the right of
+  // the latest candle is a valid drawing surface, just like on TradingView.
+  // Extrapolate its timestamp from the last available candle interval.
+  const lastIndex = data.length - 1;
+  let time;
+  if (logical > lastIndex) {
+    const previous = data[Math.max(0, lastIndex - 1)];
+    const interval = lastIndex > 0
+      ? data[lastIndex].time - previous.time
+      : timeframeSeconds;
+    time = data[lastIndex].time + (logical - lastIndex) * Math.max(1, interval || timeframeSeconds || 60);
+  } else {
+    const index = Math.max(0, Math.min(lastIndex, Math.round(logical)));
+    time = data[index].time;
+  }
+  if (!Number.isFinite(time)) return null;
+
   // Store timestamp + price as the permanent anchor; logical is only a local cache.
-  return { time: candle.time, logical, price };
+  return { time, logical, price };
 }
 
 export function projectAnchor({ chart, series, anchor }) {

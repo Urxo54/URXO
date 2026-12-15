@@ -50,6 +50,8 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
  const [closed,setClosed]=useState([]),[zones,setZones]=useState([]);
  const [drawings,setDrawings]=useState([]),[draftPoint,setDraftPoint]=useState(null),[selectedDrawing,setSelectedDrawing]=useState(null),[viewVersion,setViewVersion]=useState(0),[renderedDrawings,setRenderedDrawings]=useState([]),[renderedDraft,setRenderedDraft]=useState(null),[drawingArea,setDrawingArea]=useState({width:1,height:1});
  const draftPointRef=useRef(null),drawingsRef=useRef([]),editDrawingRef=useRef(null),editPointIndexRef=useRef(null),dragHandleRef=useRef(null);
+ const renderedDrawingsRef=useRef([]),selectedDrawingRef=useRef(null);
+ renderedDrawingsRef.current=renderedDrawings;selectedDrawingRef.current=selectedDrawing;
  useEffect(()=>{drawModeRef.current=drawMode;annotationRef.current=annotation;draftPointRef.current=draftPoint;drawingsRef.current=drawings;editDrawingRef.current=editDrawingId;editPointIndexRef.current=editPointIndex},[drawMode,annotation,draftPoint,drawings,editDrawingId,editPointIndex]);
  const mappedStart=history.findIndex(c=>c.time>=startTime);
  const start=Math.max(2,Math.min(history.length-3,mappedStart<0?history.length-3:mappedStart));
@@ -77,8 +79,9 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
  },[history,startTime]);
  const drawingHitTest=(x,y)=>{
   const tolerance=10;
-  for(let i=renderedDrawings.length-1;i>=0;i--){
-   const item=renderedDrawings[i],d=item.drawing,p=item.points,a=p[0],b=p[1]||a;
+  const currentRendered=renderedDrawingsRef.current;
+  for(let i=currentRendered.length-1;i>=0;i--){
+   const item=currentRendered[i],d=item.drawing,p=item.points,a=p[0],b=p[1]||a;
    if(d.type==='hline'&&Math.abs(y-a.y)<=tolerance)return d.id;
    if(d.type==='vline'&&Math.abs(x-a.x)<=tolerance)return d.id;
    if(d.type==='rectangle'){
@@ -102,7 +105,7 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
   const series=chart.addSeries(CandlestickSeries,{upColor:'#0E8A55',downColor:'#D94318',borderUpColor:'#0E8A55',borderDownColor:'#D94318',wickUpColor:'#0E8A55',wickDownColor:'#D94318'});
   chartRef.current=chart;candleRef.current=series;
   const onChartClick=param=>{
-   if(!param?.point)return;const mode=drawModeRef.current;if(mode==='cursor'&&editDrawingRef.current==null){const hit=drawingHitTest(param.point.x,param.point.y);setSelectedDrawing(hit);if(hit!=null){const d=drawingsRef.current.find(x=>x.id===hit);if(d?.type==='text'&&window.__urxoLastDrawingClick===hit){setNoteAnchor(d.points[0]);setNoteDraft(d.text||'');setEditingTextId(d.id);setNoteModal(true);window.__urxoLastDrawingClick=null}else window.__urxoLastDrawingClick=hit;}return;}
+   if(!param?.point)return;const mode=drawModeRef.current;if(mode==='cursor'&&editDrawingRef.current==null){const hit=drawingHitTest(param.point.x,param.point.y);setSelectedDrawing(hit);selectedDrawingRef.current=hit;if(hit!=null){const d=drawingsRef.current.find(x=>x.id===hit);if(d?.type==='text'&&window.__urxoLastDrawingClick===hit){setNoteAnchor(d.points[0]);setNoteDraft(d.text||'');setEditingTextId(d.id);setNoteModal(true);window.__urxoLastDrawingClick=null}else window.__urxoLastDrawingClick=hit;}return;}
    const point=createChartAnchor({chart,series,point:param.point,timeframeSeconds:tfSeconds[tf]});
    if(!point)return;
    if(editDrawingRef.current!=null){const id=editDrawingRef.current,index=editPointIndexRef.current;const target=drawingsRef.current.find(x=>x.id===id);if(!target)return;const nextPoints=target.points.map((p,i)=>i===index?point:p);setDrawings(v=>v.map(x=>x.id===id?{...x,points:nextPoints}:x));if(target.points.length>1&&index===0){editPointIndexRef.current=1;setEditPointIndex(1);setNote('Первая точка изменена. Укажи новую вторую точку.');}else{editDrawingRef.current=null;editPointIndexRef.current=null;setEditDrawingId(null);setEditPointIndex(null);setDrawMode('cursor');setNote('Положение рисунка обновлено.');}return;}
@@ -135,9 +138,9 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
   const onDrawingPointerDown=e=>{
    if(drawModeRef.current!=='cursor'||draftPointRef.current)return;
    const p=pointFromEvent(e);let best=null,bestDist=12;
-   const chosen=drawingsRef.current.find(d=>d.id===selectedDrawing);
-   if(chosen){const item=renderedDrawings.find(x=>x.drawing.id===chosen.id);if(item){item.points.forEach((q,index)=>{const dist=Math.hypot(p.x-q.x,p.y-q.y);if(dist<bestDist){best={id:chosen.id,index};bestDist=dist}})}}
-   if(best){dragHandleRef.current=best;setSelectedDrawing(best.id);e.preventDefault();e.stopPropagation();}
+   const chosen=drawingsRef.current.find(d=>d.id===selectedDrawingRef.current);
+   if(chosen){const item=renderedDrawingsRef.current.find(x=>x.drawing.id===chosen.id);if(item){item.points.forEach((q,index)=>{const dist=Math.hypot(p.x-q.x,p.y-q.y);if(dist<bestDist){best={id:chosen.id,index};bestDist=dist}})}}
+   if(best){dragHandleRef.current=best;setSelectedDrawing(best.id);selectedDrawingRef.current=best.id;e.preventDefault();e.stopPropagation();}
   };
   const onDrawingPointerMove=e=>{
    if(!dragHandleRef.current)return;

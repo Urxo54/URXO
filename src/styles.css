@@ -939,3 +939,13 @@ body{
   overflow:hidden!important;
   pointer-events:none!important;
 }
+
+
+/* Drawing editing and note dialog */
+.terminal-drawing-edit-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}
+.terminal-drawing-edit-actions button{padding:8px 10px;border:1px solid rgba(217,67,24,.35);border-radius:7px;background:rgba(217,67,24,.07);color:var(--ink);font-size:10px;cursor:pointer}
+.terminal-note-modal textarea{display:block;width:100%;min-height:110px;resize:vertical;margin:14px 0;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);font:12px/1.5 inherit;outline:none}
+.terminal-note-modal textarea:focus{border-color:var(--orange)}
+.terminal-note-modal-actions{display:flex;justify-content:flex-end;gap:8px}
+.terminal-note-modal-actions button{padding:10px 14px;border:1px solid var(--line);border-radius:7px;background:var(--paper);color:var(--ink);font-size:11px;cursor:pointer}
+.terminal-note-modal-actions button:last-child{border-color:var(--orange);background:var(--orange);color:white}

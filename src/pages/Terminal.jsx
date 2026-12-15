@@ -137,17 +137,44 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
   const pointFromEvent=e=>{const r=host.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
   const onDrawingPointerDown=e=>{
    if(drawModeRef.current!=='cursor'||draftPointRef.current)return;
-   const p=pointFromEvent(e);let best=null,bestDist=12;
+   const p=pointFromEvent(e);
    const chosen=drawingsRef.current.find(d=>d.id===selectedDrawingRef.current);
-   if(chosen){const item=renderedDrawingsRef.current.find(x=>x.drawing.id===chosen.id);if(item){item.points.forEach((q,index)=>{const dist=Math.hypot(p.x-q.x,p.y-q.y);if(dist<bestDist){best={id:chosen.id,index};bestDist=dist}})}}
-   if(best){dragHandleRef.current=best;setSelectedDrawing(best.id);selectedDrawingRef.current=best.id;e.preventDefault();e.stopPropagation();}
+   let drag=null;
+   // First try to grab an existing control handle to resize/re-shape.
+   if(chosen){
+    const item=renderedDrawingsRef.current.find(x=>x.drawing.id===chosen.id);
+    if(item){
+     let bestDist=12;
+     item.points.forEach((q,index)=>{const dist=Math.hypot(p.x-q.x,p.y-q.y);if(dist<bestDist){drag={id:chosen.id,mode:'point',index};bestDist=dist}});
+    }
+   }
+   // Otherwise clicking anywhere on a drawing moves the whole object.
+   const hit=drawingHitTest(p.x,p.y);
+   if(!drag&&hit!=null){
+    const d=drawingsRef.current.find(x=>x.id===hit);
+    const start=createChartAnchor({chart,series,point:p,timeframeSeconds:tfSeconds[tf]});
+    if(d&&start)drag={id:hit,mode:'move',start,originalPoints:d.points.map(q=>({...q}))};
+    setSelectedDrawing(hit);selectedDrawingRef.current=hit;
+   }
+   if(drag){
+    dragHandleRef.current=drag;
+    try{host.setPointerCapture(e.pointerId)}catch{}
+    e.preventDefault();e.stopPropagation();
+   }
   };
   const onDrawingPointerMove=e=>{
-   if(!dragHandleRef.current)return;
+   const drag=dragHandleRef.current;
+   if(!drag)return;
    const p=pointFromEvent(e),anchor=createChartAnchor({chart,series,point:p,timeframeSeconds:tfSeconds[tf]});
    if(!anchor)return;
-   const {id,index}=dragHandleRef.current;
-   setDrawings(v=>v.map(d=>d.id===id?{...d,points:d.points.map((q,i)=>i===index?anchor:q)}:d));
+   if(drag.mode==='point'){
+    const {id,index}=drag;
+    setDrawings(v=>v.map(d=>d.id===id?{...d,points:d.points.map((q,i)=>i===index?anchor:q)}:d));
+   }else{
+    const deltaLogical=anchor.logical-drag.start.logical;
+    const deltaPrice=anchor.price-drag.start.price;
+    setDrawings(v=>v.map(d=>d.id===drag.id?{...d,points:drag.originalPoints.map(q=>({...q,logical:q.logical+deltaLogical,price:q.price+deltaPrice}))}:d));
+   }
    setViewVersion(v=>v+1);
   };
   const onDrawingPointerUp=()=>{if(dragHandleRef.current){dragHandleRef.current=null;setNote('Рисунок изменён.')}setViewVersion(v=>v+1)};

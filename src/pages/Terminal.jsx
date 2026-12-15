@@ -86,7 +86,18 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
    if(!point)return;
    if(mode==='hline'||mode==='vline'||mode==='text'){const text=mode==='text'?(annotationRef.current.trim()||'Заметка'):'';setDrawings(v=>[...v,{id:Date.now()+Math.random(),type:mode,points:[point],text}]);setSelectedDrawing(null);setDrawMode('cursor');setNote('Рисунок добавлен на график.');return;}
    if(!draftPointRef.current){draftPointRef.current=point;setDraftPoint(point);setNote('Первая точка установлена. Двигай мышь для предпросмотра, второй клик завершит линию.');return;}
-   setDrawings(v=>[...v,{id:Date.now()+Math.random(),type:mode,points:[draftPointRef.current,point],text:''}]);draftPointRef.current=null;setDraftPoint(null);setSelectedDrawing(null);setDrawMode('cursor');setNote('Рисунок добавлен на график.');
+   const first=draftPointRef.current;
+   const startAnchor={time:first.time,logical:first.logical,price:first.price};
+   const endAnchor={time:point.time,logical:point.logical,price:point.price};
+   const completed={id:Date.now()+Math.random(),type:mode,points:[startAnchor,endAnchor],text:''};
+   setDrawings(v=>[...v,completed]);
+   draftPointRef.current=null;
+   setDraftPoint(null);
+   setSelectedDrawing(completed.id);
+   setDrawMode('cursor');
+   setViewVersion(v=>v+1);
+   setNote('Рисунок сохранён.');
+
   };
   const onChartMove=param=>{
    if(!draftPointRef.current||!param?.point)return;

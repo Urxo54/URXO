@@ -75,7 +75,8 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
  },[history,startTime]);
  useEffect(()=>{
   if(!chartHost.current)return;
-  const chart=createChart(chartHost.current,{width:chartHost.current.clientWidth,height:chartHost.current.clientHeight||window.innerHeight,layout:{attributionLogo:false,background:{type:ColorType.Solid,color:'#FAF9F5'},textColor:'#77736b',fontFamily:'DM Sans, Arial, sans-serif'},grid:{vertLines:{color:'rgba(26,25,23,.055)'},horzLines:{color:'rgba(26,25,23,.055)'}},crosshair:{mode:CrosshairMode.Normal,vertLine:{color:'#D94318',width:1,style:2,labelBackgroundColor:'#D94318'},horzLine:{color:'#D94318',width:1,style:2,labelBackgroundColor:'#D94318'}},rightPriceScale:{borderColor:'rgba(26,25,23,.15)',scaleMargins:{top:.15,bottom:.15}},timeScale:{borderColor:'rgba(26,25,23,.15)',timeVisible:true,secondsVisible:false,rightOffset:14,barSpacing:9},handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:true},handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:{time:true,price:true},axisDoubleClickReset:true}});
+  const host=chartHost.current;
+  const chart=createChart(host,{autoSize:true,width:Math.max(1,host.clientWidth),height:Math.max(1,host.clientHeight),layout:{attributionLogo:false,background:{type:ColorType.Solid,color:'#FAF9F5'},textColor:'#77736b',fontFamily:'DM Sans, Arial, sans-serif'},grid:{vertLines:{color:'rgba(26,25,23,.055)'},horzLines:{color:'rgba(26,25,23,.055)'}},crosshair:{mode:CrosshairMode.Normal,vertLine:{color:'#D94318',width:1,style:2,labelBackgroundColor:'#D94318'},horzLine:{color:'#D94318',width:1,style:2,labelBackgroundColor:'#D94318'}},rightPriceScale:{borderColor:'rgba(26,25,23,.15)',scaleMargins:{top:.15,bottom:.15}},timeScale:{borderColor:'rgba(26,25,23,.15)',timeVisible:true,secondsVisible:false,rightOffset:14,barSpacing:9},handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:true},handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:{time:true,price:true},axisDoubleClickReset:true}});
   const series=chart.addSeries(CandlestickSeries,{upColor:'#0E8A55',downColor:'#D94318',borderUpColor:'#0E8A55',borderDownColor:'#D94318',wickUpColor:'#0E8A55',wickDownColor:'#D94318'});
   chartRef.current=chart;candleRef.current=series;
   const onChartClick=param=>{
@@ -99,10 +100,10 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
    setDrawings(v=>[...v,{id:Date.now()+Math.random(),type:mode,points:[draftPointRef.current,point],text:''}]);draftPointRef.current=null;setDraftPoint(null);setSelectedDrawing(null);setDrawMode('cursor');setNote('Рисунок добавлен на график.');
   };
   chart.subscribeClick(onChartClick);
-  const resize=()=>{if(!chartHost.current)return;chart.applyOptions({width:chartHost.current.clientWidth,height:chartHost.current.clientHeight});setViewVersion(v=>v+1)};
+  const resize=()=>{const el=chartHost.current;if(!el)return;const width=Math.max(1,el.clientWidth||el.getBoundingClientRect().width),height=Math.max(1,el.clientHeight||el.getBoundingClientRect().height);chart.applyOptions({width,height});chart.timeScale().applyOptions({rightOffset:14});setViewVersion(v=>v+1)};
   const onRangeChange=()=>setViewVersion(v=>v+1);chart.timeScale().subscribeVisibleLogicalRangeChange(onRangeChange);
-  const observer=new ResizeObserver(resize);observer.observe(chartHost.current);
-  return()=>{observer.disconnect();chart.timeScale().unsubscribeVisibleLogicalRangeChange(onRangeChange);chart.unsubscribeClick(onChartClick);chart.remove();chartRef.current=null;candleRef.current=null;priceLines.current=[]};
+  const observer=new ResizeObserver(resize);observer.observe(host);window.addEventListener('resize',resize);requestAnimationFrame(resize);
+  return()=>{observer.disconnect();window.removeEventListener('resize',resize);chart.timeScale().unsubscribeVisibleLogicalRangeChange(onRangeChange);chart.unsubscribeClick(onChartClick);chart.remove();chartRef.current=null;candleRef.current=null;priceLines.current=[]};
  },[]);
  useEffect(()=>{
   if(!candleRef.current||!chartRef.current||!visibleData.length)return;

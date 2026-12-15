@@ -46,7 +46,7 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
  const [startTime,setStartTime]=useState(()=>baseHistory[Math.floor(baseHistory.length*.35)]?.time??baseHistory[0]?.time);
  const [cursor,setCursor]=useState(0),[slInput,setSlInput]=useState(''),[tpInput,setTpInput]=useState(''),[limitInput,setLimitInput]=useState('');
  const [closed,setClosed]=useState([]),[zones,setZones]=useState([]);
- const [drawings,setDrawings]=useState([]),[draftPoint,setDraftPoint]=useState(null),[selectedDrawing,setSelectedDrawing]=useState(null),[viewVersion,setViewVersion]=useState(0);
+ const [drawings,setDrawings]=useState([]),[draftPoint,setDraftPoint]=useState(null),[selectedDrawing,setSelectedDrawing]=useState(null),[viewVersion,setViewVersion]=useState(0),[renderedDrawings,setRenderedDrawings]=useState([]),[renderedDraft,setRenderedDraft]=useState(null),[drawingArea,setDrawingArea]=useState({width:1,height:1});
  const draftPointRef=useRef(null);
  useEffect(()=>{drawModeRef.current=drawMode;annotationRef.current=annotation;draftPointRef.current=draftPoint},[drawMode,annotation,draftPoint]);
  const mappedStart=history.findIndex(c=>c.time>=startTime);
@@ -157,17 +157,28 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
  const drawingTools=[{id:'cursor',label:'Курсор',icon:'↖'},{id:'trend',label:'Трендовая',icon:'／'},{id:'ray',label:'Луч',icon:'⟶'},{id:'hline',label:'Горизонтальная',icon:'↔'},{id:'vline',label:'Вертикальная',icon:'↕'},{id:'rectangle',label:'Прямоугольник',icon:'▱'},{id:'arrow',label:'Стрелка',icon:'➜'},{id:'measure',label:'Измерение',icon:'↗'},{id:'text',label:'Текст',icon:'T'}];
  const chooseDrawingTool=tool=>{drawModeRef.current=tool;draftPointRef.current=null;setDrawMode(tool);setDraftPoint(null);setNote(tool==='cursor'?'Режим курсора.':tool==='hline'||tool==='vline'||tool==='text'?'Кликни по графику, чтобы поставить инструмент.':'Кликни по графику дважды: первая и вторая точки.');};
  const removeSelectedDrawing=()=>{if(selectedDrawing==null)return;setDrawings(v=>v.filter(x=>x.id!==selectedDrawing));setSelectedDrawing(null)};
- const drawingCoordinates=d=>{
-  const chart=chartRef.current,series=candleRef.current;
-  if(!chart||!series||!Array.isArray(d?.points)||!d.points.length)return null;
-  const timeScale=chart.timeScale();
-  const points=d.points.map(p=>{
-   const x=timeScale.logicalToCoordinate(p.logical);
-   const y=series.priceToCoordinate(p.price);
-   return Number.isFinite(x)&&Number.isFinite(y)?{x,y}:null;
-  });
-  return points.every(Boolean)?points:null;
- };
+ useEffect(()=>{
+  const chart=chartRef.current,series=candleRef.current,host=chartHost.current;
+  if(!chart||!series||!host){setRenderedDrawings([]);setRenderedDraft(null);return}
+  try{
+   const width=Math.max(1,chart.timeScale().width());
+   const height=Math.max(1,host.clientHeight||host.getBoundingClientRect().height||1);
+   const project=point=>{
+    if(!point||!Number.isFinite(point.logical)||!Number.isFinite(point.price))return null;
+    const x=chart.timeScale().logicalToCoordinate(point.logical);
+    const y=series.priceToCoordinate(point.price);
+    return Number.isFinite(x)&&Number.isFinite(y)?{x,y}:null;
+   };
+   const next=drawings.map(d=>({drawing:d,points:d.points.map(project),width,height})).filter(item=>item.points.length&&item.points.every(Boolean));
+   setDrawingArea({width,height});
+   setRenderedDrawings(next);
+   setRenderedDraft(draftPoint?project(draftPoint):null);
+  }catch(error){
+   console.error('URXO drawing render failed:',error);
+   setRenderedDrawings([]);
+   setRenderedDraft(null);
+  }
+ },[drawings,draftPoint,viewVersion,selectedDrawing]);
  const zoomIn=()=>chartRef.current?.timeScale().applyOptions({barSpacing:14});
  const zoomOut=()=>chartRef.current?.timeScale().applyOptions({barSpacing:6});
  const resetView=()=>{if(visibleData.length)chartRef.current?.timeScale().setVisibleLogicalRange({from:Math.max(0,visibleData.length-120),to:visibleData.length+14})};
@@ -196,7 +207,7 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
   <div className="terminal-main-layout"><aside className="terminal-timeframe-rail" aria-label="Таймфреймы">{TIMEFRAMES.slice().reverse().map(x=><button key={x} className={tf===x?"selected":""} onClick={()=>changeTimeframe(x)}>{x}</button>)}</aside>
    <div className="terminal-chart-column"><article className="terminal-chart-card">
     <div className="terminal-chart-heading"><div><b>{symbol}</b><span> · {tf}</span></div><div className="terminal-chart-tools"><button onClick={zoomOut}>−</button><button onClick={zoomIn}>+</button><button onClick={resetView}>Сбросить</button></div></div>
-    <div className="terminal-chart terminal-tv-chart"><div className="terminal-drawing-stage"><div ref={chartHost} className="terminal-chart-canvas terminal-chart-stage"></div><svg className="terminal-drawing-overlay" data-view={viewVersion} viewBox={`0 0 ${chartRef.current?.timeScale().width()||1} ${chartRef.current?.paneSize().height||1}`} style={{width:chartRef.current?.timeScale().width()||1,height:chartRef.current?.paneSize().height||1}} preserveAspectRatio="none"><defs><marker id="urxo-arrow-head" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L7,3 z" fill="#D94318"/></marker></defs>{drawings.map(d=>{const q=drawingCoordinates(d);if(!q||q.length===0)return null;const a=q[0],b=q[1]||a,color=selectedDrawing===d.id?"#D94318":"#D18B18",w=chartRef.current?.timeScale().width()||1,h=chartRef.current?.paneSize().height||1;if(d.type==="hline")return <g key={d.id}><line x1="0" x2={w} y1={a.y} y2={a.y} stroke={color} strokeWidth="1.5" strokeDasharray="6 4"/><text x="8" y={a.y-6} fill={color} fontSize="11">{fmt(d.points[0].price)}</text></g>;if(d.type==="vline")return <line key={d.id} x1={a.x} x2={a.x} y1="0" y2={h} stroke={color} strokeWidth="1.5" strokeDasharray="6 4"/>;if(d.type==="text")return <text key={d.id} x={a.x+5} y={a.y-8} fill={color} fontSize="13" fontWeight="700">{d.text}</text>;if(d.type==="rectangle")return <rect key={d.id} x={Math.min(a.x,b.x)} y={Math.min(a.y,b.y)} width={Math.max(1,Math.abs(b.x-a.x))} height={Math.max(1,Math.abs(b.y-a.y))} fill="rgba(217,67,24,.10)" stroke={color} strokeWidth="1.5"/>;let x2=b.x,y2=b.y;if(d.type==="ray"){const dx=b.x-a.x,dy=b.y-a.y;if(dx!==0){const t=(w-a.x)/dx;if(t>1){x2=w;y2=a.y+dy*t}}}return <g key={d.id}><line x1={a.x} y1={a.y} x2={x2} y2={y2} stroke={color} strokeWidth="1.8" markerEnd={d.type==="arrow"?"url(#urxo-arrow-head)":undefined}/>{d.type==="measure"&&<text x={(a.x+b.x)/2+6} y={(a.y+b.y)/2-8} fill={color} fontSize="11">{fmt(b.price-a.price)}</text>}</g>})}{draftPoint&&(()=>{const q=drawingCoordinates({points:[draftPoint]})?.[0];return q&&q.x!=null&&q.y!=null?<circle cx={q.x} cy={q.y} r="5" fill="#D94318" stroke="#FAF9F5" strokeWidth="2"/>:null})()}</svg></div><div className="terminal-chart-footer"><span>ПОКАЗАНО {visibleData.length} / {history.length} СВЕЧЕЙ</span><span>{new Date(current.time*1000).toISOString().slice(0,16).replace('T',' ') } UTC</span></div></div>
+    <div className="terminal-chart terminal-tv-chart"><div className="terminal-drawing-stage"><div ref={chartHost} className="terminal-chart-canvas terminal-chart-stage"></div><svg className="terminal-drawing-overlay" data-view={viewVersion} viewBox={`0 0 ${drawingArea.width} ${drawingArea.height}`} style={{width:drawingArea.width,height:drawingArea.height}} preserveAspectRatio="none"><defs><marker id="urxo-arrow-head" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L7,3 z" fill="#D94318"/></marker></defs>{renderedDrawings.map(({drawing:d,points:q,width:w,height:h})=>{const a=q[0],b=q[1]||a,color=selectedDrawing===d.id?"#D94318":"#D18B18";if(d.type==="hline")return <g key={d.id}><line x1="0" x2={w} y1={a.y} y2={a.y} stroke={color} strokeWidth="1.5" strokeDasharray="6 4"/><text x="8" y={a.y-6} fill={color} fontSize="11">{fmt(d.points[0].price)}</text></g>;if(d.type==="vline")return <line key={d.id} x1={a.x} x2={a.x} y1="0" y2={h} stroke={color} strokeWidth="1.5" strokeDasharray="6 4"/>;if(d.type==="text")return <text key={d.id} x={a.x+5} y={a.y-8} fill={color} fontSize="13" fontWeight="700">{d.text}</text>;if(d.type==="rectangle")return <rect key={d.id} x={Math.min(a.x,b.x)} y={Math.min(a.y,b.y)} width={Math.max(1,Math.abs(b.x-a.x))} height={Math.max(1,Math.abs(b.y-a.y))} fill="rgba(217,67,24,.10)" stroke={color} strokeWidth="1.5"/>;let x2=b.x,y2=b.y;if(d.type==="ray"){const dx=b.x-a.x,dy=b.y-a.y;if(dx!==0){const t=(w-a.x)/dx;if(t>1){x2=w;y2=a.y+dy*t}}}return <g key={d.id}><line x1={a.x} y1={a.y} x2={x2} y2={y2} stroke={color} strokeWidth="1.8" markerEnd={d.type==="arrow"?"url(#urxo-arrow-head)":undefined}/>{d.type==="measure"&&<text x={(a.x+b.x)/2+6} y={(a.y+b.y)/2-8} fill={color} fontSize="11">{fmt(b.price-a.price)}</text>}</g>})}{renderedDraft&&<circle cx={renderedDraft.x} cy={renderedDraft.y} r="5" fill="#D94318" stroke="#FAF9F5" strokeWidth="2"/>}</svg></div><div className="terminal-chart-footer"><span>ПОКАЗАНО {visibleData.length} / {history.length} СВЕЧЕЙ</span><span>{new Date(current.time*1000).toISOString().slice(0,16).replace('T',' ') } UTC</span></div></div>
     <div className="terminal-chart-bottom"><div><small>ТЕКУЩАЯ ЦЕНА</small><b>{fmt(price)}</b></div><div><small>ПОЗИЦИЯ В ИСТОРИИ</small><b>{Math.round(visibleEnd/history.length*100)}%</b></div></div>
    </article>
    <article className="terminal-playback">

@@ -46,7 +46,6 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
  const baseHistory=useMemo(()=>makeBaseHistory(symbol),[symbol,session]);
  const history=useMemo(()=>aggregate(baseHistory,tf),[baseHistory,tf]);
  const historyRef=useRef(history);historyRef.current=history;
- const visibleDataRef=useRef(visibleData);visibleDataRef.current=visibleData;
  const tfRef=useRef(tf);tfRef.current=tf;
  const [startTime,setStartTime]=useState(()=>baseHistory[Math.floor(baseHistory.length*.35)]?.time??baseHistory[0]?.time);
  const [cursor,setCursor]=useState(0),[slInput,setSlInput]=useState(''),[tpInput,setTpInput]=useState(''),[limitInput,setLimitInput]=useState('');
@@ -61,6 +60,7 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
  const start=Math.max(0,Math.min(Math.max(0,history.length-1),mappedStart<0?history.length-1:mappedStart));
  const visibleEnd=Math.min(history.length,cursor+1);
  const visibleData=useMemo(()=>history.slice(0,visibleEnd),[history,visibleEnd]);
+ const visibleDataRef=useRef(visibleData);visibleDataRef.current=visibleData;
  const current=history[cursor]||history[start];
  const price=current?.close??0;
  const [marks,setMarks]=useState([]);

@@ -949,3 +949,28 @@ body{
 .terminal-note-modal-actions{display:flex;justify-content:flex-end;gap:8px}
 .terminal-note-modal-actions button{padding:10px 14px;border:1px solid var(--line);border-radius:7px;background:var(--paper);color:var(--ink);font-size:11px;cursor:pointer}
 .terminal-note-modal-actions button:last-child{border-color:var(--orange);background:var(--orange);color:white}
+
+
+/* Note dialog must sit above the full-screen terminal and receive pointer input. */
+.terminal-workspace>.terminal-warning-backdrop{
+  position:fixed!important;
+  inset:0!important;
+  z-index:99999!important;
+  display:grid!important;
+  place-items:center!important;
+  pointer-events:auto!important;
+}
+.terminal-workspace>.terminal-warning-backdrop *{
+  pointer-events:auto!important;
+}
+.terminal-workspace>.terminal-warning-backdrop .terminal-warning-modal{
+  position:relative!important;
+  z-index:1!important;
+  pointer-events:auto!important;
+}
+.terminal-workspace>.terminal-warning-backdrop textarea,
+.terminal-workspace>.terminal-warning-backdrop button{
+  position:relative!important;
+  z-index:2!important;
+  pointer-events:auto!important;
+}

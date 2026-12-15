@@ -1,52 +1,65 @@
-// URXO Drawing Engine — chart-independent drawing primitives.
-// Drawings are stored in logical candle coordinates + price, never screen pixels.
+// URXO Drawing Engine — drawings are anchored to absolute market time and price.
+// Logical indexes are calculated for the currently displayed timeframe only.
+
+function logicalAtTime(data, time) {
+  if (!data?.length || !Number.isFinite(time)) return null;
+  let lo = 0, hi = data.length - 1;
+  if (time <= data[0].time) {
+    const next = data[1];
+    if (!next) return 0;
+    const span = next.time - data[0].time;
+    return span > 0 ? (time - data[0].time) / span : 0;
+  }
+  if (time >= data[hi].time) {
+    const prev = data[Math.max(0, hi - 1)];
+    const span = data[hi].time - prev.time;
+    return span > 0 ? hi + (time - data[hi].time) / span : hi;
+  }
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (data[mid].time === time) return mid;
+    if (data[mid].time < time) lo = mid + 1;
+    else hi = mid - 1;
+  }
+  const left = Math.max(0, hi), right = Math.min(data.length - 1, lo);
+  const span = data[right].time - data[left].time;
+  if (!span) return left;
+  return left + (time - data[left].time) / span;
+}
 
 export function createChartAnchor({ chart, series, point, timeframeSeconds }) {
   if (!chart || !series || !point) return null;
   const logical = chart.timeScale().coordinateToLogical(point.x);
   if (!Number.isFinite(logical)) return null;
-
   const data = series.data();
-  const index = Math.max(0, Math.round(logical));
-  const last = data[data.length - 1];
-  const previous = data[data.length - 2];
-  const interval =
-    previous && typeof last?.time === 'number' && typeof previous.time === 'number'
-      ? Math.max(1, last.time - previous.time)
-      : timeframeSeconds;
-
-  const time =
-    index < data.length
-      ? data[index]?.time
-      : last?.time + Math.max(0, index - (data.length - 1)) * interval;
+  if (!data.length) return null;
+  const index = Math.max(0, Math.min(data.length - 1, Math.round(logical)));
+  const candle = data[index];
   const price = series.coordinateToPrice(point.y);
-
-  if (time == null || !Number.isFinite(price)) return null;
-  return { time, logical, price };
+  if (!candle || !Number.isFinite(price)) return null;
+  // Store timestamp + price as the permanent anchor; logical is only a local cache.
+  return { time: candle.time, logical, price };
 }
 
 export function projectAnchor({ chart, series, anchor }) {
-  if (!chart || !series || !anchor) return null;
-  if (!Number.isFinite(anchor.logical) || !Number.isFinite(anchor.price)) return null;
-
-  const x = chart.timeScale().logicalToCoordinate(anchor.logical);
+  if (!chart || !series || !anchor || !Number.isFinite(anchor.price)) return null;
+  const data = series.data();
+  const logical = logicalAtTime(data, anchor.time);
+  if (!Number.isFinite(logical)) return null;
+  const x = chart.timeScale().logicalToCoordinate(logical);
   const y = series.priceToCoordinate(anchor.price);
   return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : null;
 }
 
 export function projectDrawings({ chart, series, drawings }) {
-  return drawings
-    .map((drawing) => ({
-      drawing,
-      points: drawing.points.map((anchor) => projectAnchor({ chart, series, anchor })),
-    }))
-    .filter((item) => item.points.length && item.points.every(Boolean));
+  return drawings.map((drawing) => ({
+    drawing,
+    points: drawing.points.map((anchor) => projectAnchor({ chart, series, anchor })),
+  })).filter((item) => item.points.length && item.points.every(Boolean));
 }
 
-// Distance from a pointer to a rendered segment, used by selection/hit-testing.
 export function distanceToSegment(pointer, start, end) {
-  const dx = end.x - start.x;
-  const dy = end.y - start.y;
+  const dx = end.x - start.x, dy = end.y - start.y;
   const lengthSquared = dx * dx + dy * dy;
   if (!lengthSquared) return Math.hypot(pointer.x - start.x, pointer.y - start.y);
   const t = Math.max(0, Math.min(1, ((pointer.x - start.x) * dx + (pointer.y - start.y) * dy) / lengthSquared));

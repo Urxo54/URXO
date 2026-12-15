@@ -879,3 +879,39 @@ body{
 .terminal-workspace .terminal-timeframe-rail{z-index:30!important}
 .terminal-workspace .terminal-controls-column{z-index:31!important}
 .terminal-workspace .terminal-playback{z-index:32!important}
+
+
+/* Keep both chart axes outside the floating controls. The chart canvas ends
+   before the right trading panel and above the playback bar, so neither axis
+   can be covered by those overlays. */
+.terminal-workspace .terminal-drawing-stage{
+  position:absolute!important;
+  inset:0 354px 88px 0!important;
+  width:auto!important;
+  height:auto!important;
+  min-height:0!important;
+  overflow:hidden!important;
+}
+.terminal-workspace .terminal-drawing-stage .terminal-chart-canvas{
+  position:absolute!important;
+  inset:0!important;
+  width:100%!important;
+  height:100%!important;
+  min-width:1px!important;
+  min-height:1px!important;
+}
+.terminal-workspace .terminal-drawing-overlay{
+  position:absolute!important;
+  inset:0!important;
+  width:100%!important;
+  height:100%!important;
+}
+.terminal-workspace .terminal-chart-canvas canvas{
+  max-width:none!important;
+}
+@media(max-width:900px){
+  .terminal-workspace .terminal-drawing-stage{inset:0 310px 132px 0!important}
+}
+@media(max-width:650px){
+  .terminal-workspace .terminal-drawing-stage{inset:0 0 210px 0!important}
+}

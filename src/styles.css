@@ -628,3 +628,197 @@ body{
   align-self:start;
   min-width:0;
 }
+
+
+/* URXO fullscreen terminal: chart as the canvas, controls floating above it */
+.layout main:has(.terminal-workspace){
+  position:relative!important;
+  display:block!important;
+  width:100%!important;
+  max-width:none!important;
+  min-height:100vh!important;
+  margin:0!important;
+  padding:0!important;
+  overflow:visible!important;
+}
+.terminal-workspace{
+  position:fixed!important;
+  inset:0 0 0 86px!important;
+  z-index:20!important;
+  width:auto!important;
+  max-width:none!important;
+  height:100dvh!important;
+  margin:0!important;
+  pointer-events:none;
+}
+.terminal-workspace .terminal-main-layout{
+  display:block!important;
+  width:100%!important;
+  height:100%!important;
+  margin:0!important;
+}
+.terminal-workspace .terminal-chart-column{
+  position:absolute!important;
+  inset:0!important;
+  min-width:0!important;
+  z-index:0!important;
+  pointer-events:none;
+}
+.terminal-workspace .terminal-chart-card{
+  position:absolute!important;
+  inset:0!important;
+  width:100%!important;
+  height:100%!important;
+  min-height:0!important;
+  padding:0!important;
+  margin:0!important;
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+  overflow:hidden!important;
+  pointer-events:none;
+}
+.terminal-workspace .terminal-chart-heading{
+  position:absolute!important;
+  z-index:12!important;
+  top:16px!important;
+  left:20px!important;
+  right:370px!important;
+  display:flex!important;
+  align-items:center!important;
+  justify-content:space-between!important;
+  min-height:38px!important;
+  padding:7px 12px!important;
+  border:1px solid rgba(255,255,255,.82)!important;
+  border-radius:12px!important;
+  background:rgba(250,249,245,.72)!important;
+  box-shadow:0 8px 26px rgba(57,43,29,.07)!important;
+  backdrop-filter:blur(18px)!important;
+  pointer-events:auto!important;
+}
+.terminal-workspace .terminal-chart{
+  position:absolute!important;
+  inset:0!important;
+  height:100%!important;
+  pointer-events:none!important;
+}
+.terminal-workspace .terminal-drawing-stage{
+  position:absolute!important;
+  inset:0!important;
+  width:100%!important;
+  height:100%!important;
+  min-height:0!important;
+  overflow:hidden!important;
+  pointer-events:auto!important;
+}
+.terminal-workspace .terminal-drawing-stage .terminal-chart-canvas{
+  position:absolute!important;
+  inset:0!important;
+  z-index:1!important;
+  width:100%!important;
+  height:100%!important;
+  min-height:0!important;
+  pointer-events:auto!important;
+}
+.terminal-workspace .terminal-drawing-overlay{
+  position:absolute!important;
+  z-index:4!important;
+  inset:0!important;
+  width:100%!important;
+  height:100%!important;
+  overflow:hidden!important;
+  pointer-events:none!important;
+}
+.terminal-workspace .terminal-chart-footer,
+.terminal-workspace .terminal-chart-bottom{display:none!important}
+.terminal-workspace .terminal-timeframe-rail{
+  position:absolute!important;
+  z-index:30!important;
+  left:10px!important;
+  top:50%!important;
+  transform:translateY(-50%)!important;
+  width:42px!important;
+  max-height:78vh!important;
+  overflow:auto!important;
+  pointer-events:auto!important;
+  background:rgba(250,249,245,.82)!important;
+  backdrop-filter:blur(20px)!important;
+}
+.terminal-workspace .terminal-controls-column{
+  position:absolute!important;
+  z-index:31!important;
+  top:16px!important;
+  right:16px!important;
+  bottom:92px!important;
+  width:326px!important;
+  max-width:calc(100vw - 112px)!important;
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:stretch!important;
+  gap:10px!important;
+  overflow-y:auto!important;
+  overflow-x:hidden!important;
+  padding:2px!important;
+  pointer-events:auto!important;
+  scrollbar-width:thin;
+}
+.terminal-workspace .terminal-controls-column .terminal-order-card{
+  flex:0 0 auto!important;
+  width:100%!important;
+  margin:0!important;
+  padding:16px!important;
+  border:1px solid rgba(255,255,255,.88)!important;
+  border-radius:17px!important;
+  background:rgba(250,249,245,.84)!important;
+  box-shadow:0 14px 40px rgba(57,43,29,.10)!important;
+  backdrop-filter:blur(24px) saturate(135%)!important;
+  -webkit-backdrop-filter:blur(24px) saturate(135%)!important;
+}
+.terminal-workspace .terminal-drawing-tools button{min-height:54px}
+.terminal-workspace .terminal-drawing-list{max-height:180px;overflow:auto}
+.terminal-workspace .terminal-playback{
+  position:absolute!important;
+  z-index:32!important;
+  left:64px!important;
+  right:354px!important;
+  bottom:14px!important;
+  display:grid!important;
+  grid-template-columns:auto auto minmax(100px,1fr)!important;
+  align-items:center!important;
+  gap:12px!important;
+  margin:0!important;
+  padding:10px 12px!important;
+  border:1px solid rgba(255,255,255,.9)!important;
+  border-radius:15px!important;
+  background:rgba(250,249,245,.86)!important;
+  box-shadow:0 12px 35px rgba(57,43,29,.10)!important;
+  backdrop-filter:blur(22px)!important;
+  pointer-events:auto!important;
+}
+.terminal-workspace .terminal-playback-buttons{display:flex!important;flex-wrap:wrap!important;gap:6px!important}
+.terminal-workspace .terminal-playback-buttons button{white-space:nowrap!important}
+.terminal-workspace .terminal-speed{display:flex!important;gap:5px!important}
+.terminal-workspace .terminal-scrubber{min-width:0!important;width:100%!important}
+.terminal-workspace .terminal-scrubber input{width:100%!important}
+.terminal-workspace .terminal-scrubber>div{display:flex!important;justify-content:space-between!important;gap:8px!important;font:8px 'DM Mono'!important}
+.terminal-workspace .terminal-chart-tools{pointer-events:auto!important}
+.terminal-workspace .terminal-chart-tools button{background:rgba(250,249,245,.9)!important}
+@media(max-width:900px){
+ .terminal-workspace{left:76px!important}
+ .terminal-workspace .terminal-controls-column{width:290px!important;right:9px!important;top:62px!important;bottom:108px!important}
+ .terminal-workspace .terminal-chart-heading{right:310px!important}
+ .terminal-workspace .terminal-playback{left:58px!important;right:310px!important;grid-template-columns:1fr!important}
+ .terminal-workspace .terminal-timeframe-rail{left:5px!important}
+}
+@media(max-width:650px){
+ .terminal-workspace{inset:0!important}
+ .terminal-workspace .terminal-timeframe-rail{top:58px!important;left:8px!important;transform:none!important;flex-direction:row!important;width:auto!important;max-width:calc(100vw - 16px)!important;max-height:none!important}
+ .terminal-workspace .terminal-controls-column{top:auto!important;left:8px!important;right:8px!important;bottom:108px!important;width:auto!important;max-width:none!important;max-height:42vh!important}
+ .terminal-workspace .terminal-chart-heading{top:8px!important;left:8px!important;right:8px!important}
+ .terminal-workspace .terminal-playback{left:8px!important;right:8px!important;bottom:8px!important;grid-template-columns:1fr!important;gap:6px!important;padding:8px!important}
+ .terminal-workspace .terminal-playback-buttons{justify-content:center!important}
+ .terminal-workspace .terminal-speed{justify-content:center!important}
+}

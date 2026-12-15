@@ -101,9 +101,9 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
   };
   chart.subscribeClick(onChartClick);
   const resize=()=>{const el=chartHost.current;if(!el)return;const width=Math.max(1,el.clientWidth||el.getBoundingClientRect().width),height=Math.max(1,el.clientHeight||el.getBoundingClientRect().height);chart.applyOptions({width,height});chart.timeScale().applyOptions({rightOffset:14});setViewVersion(v=>v+1)};
-  const onRangeChange=()=>setViewVersion(v=>v+1);chart.timeScale().subscribeVisibleLogicalRangeChange(onRangeChange);chart.subscribeCrosshairMove(onRangeChange);
+  const onRangeChange=()=>setViewVersion(v=>v+1);chart.timeScale().subscribeVisibleLogicalRangeChange(onRangeChange);host.addEventListener('pointerup',onRangeChange);host.addEventListener('wheel',onRangeChange,{passive:true});
   const observer=new ResizeObserver(resize);observer.observe(host);window.addEventListener('resize',resize);requestAnimationFrame(resize);
-  return()=>{observer.disconnect();window.removeEventListener('resize',resize);chart.timeScale().unsubscribeVisibleLogicalRangeChange(onRangeChange);chart.unsubscribeCrosshairMove(onRangeChange);chart.unsubscribeClick(onChartClick);chart.remove();chartRef.current=null;candleRef.current=null;priceLines.current=[]};
+  return()=>{observer.disconnect();window.removeEventListener('resize',resize);chart.timeScale().unsubscribeVisibleLogicalRangeChange(onRangeChange);host.removeEventListener('pointerup',onRangeChange);host.removeEventListener('wheel',onRangeChange);chart.unsubscribeClick(onChartClick);chart.remove();chartRef.current=null;candleRef.current=null;priceLines.current=[]};
  },[]);
  useEffect(()=>{
   if(!candleRef.current||!chartRef.current||!visibleData.length)return;

@@ -822,3 +822,60 @@ body{
  .terminal-workspace .terminal-playback-buttons{justify-content:center!important}
  .terminal-workspace .terminal-speed{justify-content:center!important}
 }
+
+
+/* Fix: keep the full-screen chart surface measurable and paintable */
+.terminal-workspace .terminal-chart-column,
+.terminal-workspace .terminal-chart-card,
+.terminal-workspace .terminal-chart,
+.terminal-workspace .terminal-drawing-stage{
+  pointer-events:auto!important;
+}
+.terminal-workspace .terminal-chart-column{
+  position:absolute!important;
+  inset:0!important;
+  display:block!important;
+  width:100%!important;
+  height:100%!important;
+  min-height:100dvh!important;
+  background:#FAF9F5!important;
+}
+.terminal-workspace .terminal-chart-card{
+  display:block!important;
+  background:#FAF9F5!important;
+}
+.terminal-workspace .terminal-chart{
+  display:block!important;
+  width:100%!important;
+  min-width:0!important;
+  min-height:100%!important;
+  background:#FAF9F5!important;
+}
+.terminal-workspace .terminal-drawing-stage{
+  display:block!important;
+  width:100%!important;
+  height:100%!important;
+  min-height:100dvh!important;
+  background:#FAF9F5!important;
+}
+.terminal-workspace .terminal-drawing-stage .terminal-chart-canvas{
+  display:block!important;
+  position:absolute!important;
+  inset:0!important;
+  width:100%!important;
+  height:100%!important;
+  min-width:1px!important;
+  min-height:1px!important;
+  z-index:1!important;
+  background:#FAF9F5!important;
+}
+.terminal-workspace .terminal-chart-canvas>div,
+.terminal-workspace .terminal-chart-canvas canvas{
+  position:absolute!important;
+  inset:0!important;
+}
+.terminal-workspace .terminal-drawing-overlay{z-index:5!important}
+.terminal-workspace .terminal-chart-heading{z-index:20!important}
+.terminal-workspace .terminal-timeframe-rail{z-index:30!important}
+.terminal-workspace .terminal-controls-column{z-index:31!important}
+.terminal-workspace .terminal-playback{z-index:32!important}

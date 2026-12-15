@@ -27,11 +27,11 @@ function logicalAtTime(data, time) {
   return left + (time - data[left].time) / span;
 }
 
-export function createChartAnchor({ chart, series, point, timeframeSeconds }) {
+export function createChartAnchor({ chart, series, point, timeframeSeconds, data: sourceData }) {
   if (!chart || !series || !point) return null;
   const logical = chart.timeScale().coordinateToLogical(point.x);
   if (!Number.isFinite(logical)) return null;
-  const data = series.data();
+  const data = sourceData?.length ? sourceData : series.data();
   if (!data.length) return null;
   const price = series.coordinateToPrice(point.y);
   if (!Number.isFinite(price)) return null;
@@ -57,9 +57,9 @@ export function createChartAnchor({ chart, series, point, timeframeSeconds }) {
   return { time, logical, price };
 }
 
-export function projectAnchor({ chart, series, anchor }) {
+export function projectAnchor({ chart, series, anchor, data: sourceData }) {
   if (!chart || !series || !anchor || !Number.isFinite(anchor.price)) return null;
-  const data = series.data();
+  const data = sourceData?.length ? sourceData : series.data();
   const logical = logicalAtTime(data, anchor.time);
   if (!Number.isFinite(logical)) return null;
   const x = chart.timeScale().logicalToCoordinate(logical);
@@ -67,10 +67,10 @@ export function projectAnchor({ chart, series, anchor }) {
   return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : null;
 }
 
-export function projectDrawings({ chart, series, drawings }) {
+export function projectDrawings({ chart, series, drawings, data }) {
   return drawings.map((drawing) => ({
     drawing,
-    points: drawing.points.map((anchor) => projectAnchor({ chart, series, anchor })),
+    points: drawing.points.map((anchor) => projectAnchor({ chart, series, anchor, data })),
   })).filter((item) => item.points.length && item.points.every(Boolean));
 }
 

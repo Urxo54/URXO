@@ -47,9 +47,18 @@ export function createChartAnchor({ chart, series, point, timeframeSeconds, data
       ? data[lastIndex].time - previous.time
       : timeframeSeconds;
     time = data[lastIndex].time + (logical - lastIndex) * Math.max(1, interval || timeframeSeconds || 60);
+  } else if (logical < 0) {
+    const next = data[1];
+    const interval = next ? next.time - data[0].time : (timeframeSeconds || 60);
+    time = data[0].time + logical * Math.max(1, interval || timeframeSeconds || 60);
   } else {
-    const index = Math.max(0, Math.min(lastIndex, Math.round(logical)));
-    time = data[index].time;
+    // Preserve sub-candle position instead of snapping to the nearest bar.
+    // This prevents a small horizontal jump when projecting onto another TF.
+    const leftIndex = Math.floor(logical);
+    const rightIndex = Math.min(lastIndex, leftIndex + 1);
+    const fraction = logical - leftIndex;
+    time = data[leftIndex].time +
+      (data[rightIndex].time - data[leftIndex].time) * fraction;
   }
   if (!Number.isFinite(time)) return null;
 

@@ -915,3 +915,27 @@ body{
 @media(max-width:650px){
   .terminal-workspace .terminal-drawing-stage{inset:0 0 210px 0!important}
 }
+
+
+/* Drawings live strictly inside Lightweight Charts' candle pane.
+   The clip dimensions are set from timeScale().width() and pane height. */
+.terminal-workspace .terminal-drawing-clip{
+  position:absolute!important;
+  left:0!important;
+  top:0!important;
+  display:block!important;
+  overflow:hidden!important;
+  z-index:5!important;
+  pointer-events:none!important;
+}
+.terminal-workspace .terminal-drawing-clip .terminal-drawing-overlay{
+  position:absolute!important;
+  left:0!important;
+  top:0!important;
+  right:auto!important;
+  bottom:auto!important;
+  width:100%!important;
+  height:100%!important;
+  overflow:hidden!important;
+  pointer-events:none!important;
+}

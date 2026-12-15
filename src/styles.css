@@ -807,7 +807,7 @@ body{
 .terminal-workspace .terminal-chart-tools{pointer-events:auto!important}
 .terminal-workspace .terminal-chart-tools button{background:rgba(250,249,245,.9)!important}
 @media(max-width:900px){
- .terminal-workspace{inset-left:76px!important}
+ .terminal-workspace{left:76px!important}
  .terminal-workspace .terminal-controls-column{width:290px!important;right:9px!important;top:62px!important;bottom:108px!important}
  .terminal-workspace .terminal-chart-heading{right:310px!important}
  .terminal-workspace .terminal-playback{left:58px!important;right:310px!important;grid-template-columns:1fr!important}

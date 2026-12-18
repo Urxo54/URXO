@@ -37,6 +37,16 @@ function aggregate(base,tf){
  return [...groups.values()];
 }
 
+function indexAtOrBefore(data, time) {
+ let lo=0,hi=data.length-1,best=0;
+ while(lo<=hi){
+  const mid=(lo+hi)>>1;
+  if(data[mid].time<=time){best=mid;lo=mid+1;}
+  else hi=mid-1;
+ }
+ return best;
+}
+
 export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
  const[tf,setTf]=useState('H1'),[playing,setPlaying]=useState(false),[speed,setSpeed]=useState(1),[showPlaybackWarning,setShowPlaybackWarning]=useState(false);
  const[position,setPosition]=useState(null),[pending,setPending]=useState(null),[drawMode,setDrawMode]=useState('none');
@@ -55,7 +65,7 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
  const renderedDrawingsRef=useRef([]),selectedDrawingRef=useRef(null);
  renderedDrawingsRef.current=renderedDrawings;selectedDrawingRef.current=selectedDrawing;
  useEffect(()=>{drawModeRef.current=drawMode;annotationRef.current=annotation;draftPointRef.current=draftPoint;drawingsRef.current=drawings;editDrawingRef.current=editDrawingId;editPointIndexRef.current=editPointIndex},[drawMode,annotation,draftPoint,drawings,editDrawingId,editPointIndex]);
- const mappedStart=history.findIndex(c=>c.time>=startTime);
+ const mappedStart=indexAtOrBefore(history,startTime);
  // Monthly history can contain only a few bars; never clamp beyond its valid indexes.
  const start=Math.max(0,Math.min(Math.max(0,history.length-1),mappedStart<0?history.length-1:mappedStart));
  const visibleEnd=Math.min(history.length,cursor+1);
@@ -76,8 +86,8 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
   setCursor(0);setPlaying(false);setPosition(null);setPending(null);setClosed([]);setMarks([]);setZones([]);setDrawings([]);setDraftPoint(null);setSelectedDrawing(null);setDrawMode('cursor');
  },[symbol,session]);
  useEffect(()=>{
-  const index=history.findIndex(c=>c.time>=startTime);
-  const target=clamp(index<0?history.length-1:index,0,Math.max(0,history.length-1));
+  const index=indexAtOrBefore(history,startTime);
+  const target=clamp(index,0,Math.max(0,history.length-1));
   setCursor(target);
   setPlaying(false);
  },[history,startTime]);

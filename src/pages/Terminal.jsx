@@ -127,8 +127,8 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
    if(mode==='text'){setNoteAnchor(point);setNoteDraft('');setEditingTextId(null);setNoteModal(true);return;}
    if(!draftPointRef.current){draftPointRef.current=point;setDraftPoint(point);setNote('Первая точка установлена. Двигай мышь для предпросмотра, второй клик завершит линию.');return;}
    const first=draftPointRef.current;
-   const startAnchor={time:first.time,logical:first.logical,price:first.price};
-   const endAnchor={time:point.time,logical:point.logical,price:point.price};
+   const startAnchor={time:first.time,price:first.price};
+   const endAnchor={time:point.time,price:point.price};
    const completed={id:Date.now()+Math.random(),type:mode,points:[startAnchor,endAnchor],text:''};
    setDrawings(v=>[...v,completed]);
    draftPointRef.current=null;
@@ -187,7 +187,7 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
    }else{
     const deltaTime=anchor.time-drag.start.time;
     const deltaPrice=anchor.price-drag.start.price;
-    setDrawings(v=>v.map(d=>d.id===drag.id?{...d,points:drag.originalPoints.map(q=>({...q,time:q.time+deltaTime,logical:q.logical+deltaTime/Math.max(1,tfSeconds[tf]),price:q.price+deltaPrice}))}:d));
+    setDrawings(v=>v.map(d=>d.id===drag.id?{...d,points:drag.originalPoints.map(q=>({...q,time:q.time+deltaTime,price:q.price+deltaPrice}))}:d));
    }
    setViewVersion(v=>v+1);
   };

@@ -25,11 +25,14 @@ function timeAtLogical(data, logical, fallback, timeframe) {
   if (!data?.length || !Number.isFinite(logical)) return null;
   const last = data.length - 1;
 
-  // A click on the chart belongs to the nearest candle. This is the same
-  // time anchor on every timeframe; do not interpolate through weekends
-  // or other gaps between real market candles.
+  // Inside the loaded history, logical positions are evenly spaced by
+  // the chart, not by elapsed clock time. Interpolate between the actual
+  // neighboring candle timestamps so weekends/session gaps stay one bar wide.
   if (logical >= 0 && logical <= last) {
-    return data[Math.max(0, Math.min(last, Math.round(logical)))].time;
+    const left = Math.floor(logical);
+    const fraction = logical - left;
+    if (fraction === 0 || left === last) return data[left].time;
+    return data[left].time + (data[left + 1].time - data[left].time) * fraction;
   }
   if (logical < 0) {
     return data[0].time + logical * intervalFor(data, 0, fallback, timeframe);
@@ -79,8 +82,13 @@ export function projectAnchor({ chart, series, anchor, data: sourceData, timefra
     logical = lastIndex + (anchor.time - data[lastIndex].time) / intervalFor(data, lastIndex, timeframeSeconds, timeframe);
   } else {
     const left = lo - 1;
-    const interval = intervalFor(data, left, timeframeSeconds, timeframe);
-    logical = left + (anchor.time - data[left].time) / interval;
+    const right = lo;
+    const span = data[right].time - data[left].time;
+    const fraction = span > 0 ? (anchor.time - data[left].time) / span : 0;
+    // Between loaded candles, use their actual timestamp span. This maps
+    // correctly across weekends and session gaps because the chart still
+    // allocates exactly one logical slot between those candles.
+    logical = left + fraction;
   }
 
   const x = timeScale.logicalToCoordinate(logical);

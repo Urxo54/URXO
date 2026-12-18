@@ -1,13 +1,13 @@
-// Drawings are anchored to real candle timestamps and exact prices.
-// This keeps the same market-time anchor when the chart timeframe changes.
+// Drawing anchors are absolute UTC timestamps and exact prices.
+// Mapping always uses the complete timeframe history. The chart displays only
+// the replay prefix, but its logical indexes are the same as the full history.
+// This also gives drawings in the blank right side a stable future time slot.
 
 function intervalFor(data, index, fallback, timeframe) {
   if (!data?.length) return Math.max(1, fallback || 60);
   const i = Math.max(0, Math.min(data.length - 1, index));
   const time = data[i].time;
 
-  // Calendar month length must be calculated from the actual month,
-  // not approximated as 30 days.
   if (timeframe === 'MN1') {
     const d = new Date(time * 1000);
     return (Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1)
@@ -23,30 +23,30 @@ function intervalFor(data, index, fallback, timeframe) {
 
 function timeAtLogical(data, logical, fallback, timeframe) {
   if (!data?.length || !Number.isFinite(logical)) return null;
-  const last = data.length - 1;
 
-  // Inside the loaded history, logical positions are evenly spaced by
-  // the chart, not by elapsed clock time. Interpolate between the actual
-  // neighboring candle timestamps so weekends/session gaps stay one bar wide.
-  if (logical >= 0 && logical <= last) {
-    const left = Math.floor(logical);
-    const fraction = logical - left;
-    if (fraction === 0 || left === last) return data[left].time;
-    return data[left].time + (data[left + 1].time - data[left].time) * fraction;
-  }
+  const last = data.length - 1;
   if (logical < 0) {
     return data[0].time + logical * intervalFor(data, 0, fallback, timeframe);
   }
-  return data[last].time + (logical - last) * intervalFor(data, last, fallback, timeframe);
+  if (logical > last) {
+    return data[last].time + (logical - last) * intervalFor(data, last, fallback, timeframe);
+  }
+
+  const left = Math.floor(logical);
+  const fraction = logical - left;
+  if (fraction === 0 || left === last) return data[left].time;
+
+  // A logical step is one actual chart bar. Interpolate timestamps only
+  // inside that one slot, so weekends/session gaps never add extra slots.
+  return data[left].time + (data[left + 1].time - data[left].time) * fraction;
 }
 
 export function createChartAnchor({ chart, series, point, timeframeSeconds, timeframe, data: sourceData }) {
   if (!chart || !series || !point) return null;
-  const timeScale = chart.timeScale();
   const data = sourceData?.length ? sourceData : series.data();
   if (!data.length) return null;
 
-  const logical = timeScale.coordinateToLogical(point.x);
+  const logical = chart.timeScale().coordinateToLogical(point.x);
   if (!Number.isFinite(logical)) return null;
 
   const time = timeAtLogical(data, logical, timeframeSeconds, timeframe);
@@ -57,41 +57,35 @@ export function createChartAnchor({ chart, series, point, timeframeSeconds, time
 
 export function projectAnchor({ chart, series, anchor, data: sourceData, timeframeSeconds, timeframe }) {
   if (!chart || !series || !anchor || !Number.isFinite(anchor.time) || !Number.isFinite(anchor.price)) return null;
-  const timeScale = chart.timeScale();
   const data = sourceData?.length ? sourceData : series.data();
   if (!data.length) return null;
 
-  // Find the fractional logical position for the exact saved timestamp.
-  // Crucially, use the active timeframe interval when only one visible bar
-  // exists; otherwise a future anchor would incorrectly default to 60 seconds.
+  // Find the bar slot for this timestamp in the COMPLETE timeframe history.
+  // The visible chart is a prefix of this same array, so indexes line up.
   let lo = 0;
-  let hi = data.length - 1;
-  while (lo <= hi) {
+  let hi = data.length;
+  while (lo < hi) {
     const mid = (lo + hi) >> 1;
     if (data[mid].time < anchor.time) lo = mid + 1;
-    else hi = mid - 1;
+    else hi = mid;
   }
 
   let logical;
   if (lo < data.length && data[lo].time === anchor.time) {
     logical = lo;
-  } else if (lo <= 0) {
+  } else if (lo === 0) {
     logical = (anchor.time - data[0].time) / intervalFor(data, 0, timeframeSeconds, timeframe);
   } else if (lo >= data.length) {
-    const lastIndex = data.length - 1;
-    logical = lastIndex + (anchor.time - data[lastIndex].time) / intervalFor(data, lastIndex, timeframeSeconds, timeframe);
+    const last = data.length - 1;
+    logical = last + (anchor.time - data[last].time) / intervalFor(data, last, timeframeSeconds, timeframe);
   } else {
     const left = lo - 1;
-    const right = lo;
-    const span = data[right].time - data[left].time;
+    const span = data[lo].time - data[left].time;
     const fraction = span > 0 ? (anchor.time - data[left].time) / span : 0;
-    // Between loaded candles, use their actual timestamp span. This maps
-    // correctly across weekends and session gaps because the chart still
-    // allocates exactly one logical slot between those candles.
     logical = left + fraction;
   }
 
-  const x = timeScale.logicalToCoordinate(logical);
+  const x = chart.timeScale().logicalToCoordinate(logical);
   const y = series.priceToCoordinate(anchor.price);
   return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : null;
 }

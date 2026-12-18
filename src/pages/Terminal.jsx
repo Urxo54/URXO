@@ -225,8 +225,9 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol,initi
   return()=>{observer.disconnect();window.removeEventListener('resize',resize);chart.timeScale().unsubscribeVisibleLogicalRangeChange(onRangeChange);host.removeEventListener('pointerdown',onDrawingPointerDown,true);host.removeEventListener('pointermove',onDrawingPointerMove,true);host.removeEventListener('pointerup',onDrawingPointerUp,true);host.removeEventListener('pointerup',onRangeChange);host.removeEventListener('wheel',onRangeChange);chart.unsubscribeClick(onChartClick);chart.unsubscribeCrosshairMove(onChartMove);chart.remove();chartRef.current=null;candleRef.current=null;priceLines.current=[]};
  },[]);
  useEffect(()=>{
-  if(!candleRef.current||!chartRef.current||!visibleData.length)return;
+  if(!candleRef.current||!chartRef.current)return;
   clearLines();candleRef.current.setData(visibleData);
+  if(!visibleData.length)return;
   const lastLogical=visibleData.length-1;
   const barsAround=Math.min(55,lastLogical);
   chartRef.current.timeScale().setVisibleLogicalRange({from:lastLogical-barsAround,to:lastLogical+barsAround});
@@ -244,7 +245,7 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol,initi
  };
  const advance=()=>{
   if(cursor>=maxCursor){setPlaying(false);return}
-  const next=history[cursor+1];setCursor(v=>Math.min(maxCursor,v+1));
+  const next=baseHistory[cursor+1];if(!next){setPlaying(false);return;}setReplayTime(next.time+60);
   let active=position;
   if(pending){
    const touched=next.low<=pending.price&&next.high>=pending.price;
@@ -269,10 +270,10 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol,initi
    setPending({...order,price:limit});setNote('Заявка ожидает первого касания цены. Воспроизведение не остановлено.');
   }else{setPosition(order);setNote('Позиция открыта по текущей цене.')}
  };
- const seek=value=>{if(position||pending){setNote('Сначала закрой позицию или отмени отложенную заявку.');return}setPlaying(false);setCursor(clamp(Number(value),0,maxCursor))};
+ const seek=value=>{if(position||pending){setNote('Сначала закрой позицию или отмени отложенную заявку.');return}const index=clamp(Number(value),0,maxCursor);if(!baseHistory[index])return;setPlaying(false);setReplayTime(baseHistory[index].time+60)};
  const stepBack=()=>seek(Math.max(0,cursor-1));
  const stepForward=()=>{setPlaying(false);if(position||pending||cursor<maxCursor)advance();else setNote('Сначала открой сделку или выставь отложенный ордер.')};
- const restart=()=>{setPlaying(false);setPosition(null);setPending(null);setCursor(0);setClosed([]);setAnalysis(false);setSession(v=>v+1)};
+ const restart=()=>{setPlaying(false);setPosition(null);setPending(null);if(replayStartTime!=null)setReplayTime(replayStartTime);setClosed([]);setAnalysis(false)};
  const drawingTools=[{id:'cursor',label:'Курсор',icon:'↖'},{id:'trend',label:'Трендовая',icon:'／'},{id:'hline',label:'Горизонтальная',icon:'↔'},{id:'vline',label:'Вертикальная',icon:'↕'},{id:'rectangle',label:'Прямоугольник',icon:'▱'},{id:'arrow',label:'Стрелка',icon:'➜'},{id:'text',label:'Текст',icon:'T'}];
  const chooseDrawingTool=tool=>{drawModeRef.current=tool;draftPointRef.current=null;editDrawingRef.current=null;editPointIndexRef.current=null;setEditDrawingId(null);setEditPointIndex(null);setDrawMode(tool);setDraftPoint(null);setNote(tool==='cursor'?'Режим курсора.':tool==='hline'||tool==='vline'||tool==='text'?'Кликни по графику, чтобы поставить инструмент.':'Кликни по графику дважды: первая и вторая точки.');};
  const removeSelectedDrawing=()=>{if(selectedDrawing==null)return;setDrawings(v=>v.filter(x=>x.id!==selectedDrawing));setSelectedDrawing(null);setEditDrawingId(null);setEditPointIndex(null);editDrawingRef.current=null;editPointIndexRef.current=null};
@@ -305,8 +306,21 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol,initi
  const changeTimeframe=nextTf=>{
   if(nextTf===tf)return;
   setPlaying(false);
-  setStartTime(current?.time??startTime);
   setTf(nextTf);
+ };
+ const replayInputValue=replayTime==null?'':new Date(replayTime*1000).toISOString().slice(0,16);
+ const minReplayInput=baseHistory.length?new Date((baseHistory[0].time+60)*1000).toISOString().slice(0,16):'';
+ const maxReplayInput=baseHistory.length?new Date((baseHistory[baseHistory.length-1].time+60)*1000).toISOString().slice(0,16):'';
+ const changeReplayTime=value=>{
+  if(!value||!baseHistory.length)return;
+  const parsed=Date.parse(value+':00Z')/1000;
+  if(!Number.isFinite(parsed))return;
+  const index=indexAtOrBefore(baseHistory,parsed-60);
+  const target=baseHistory[clamp(index,0,maxCursor)];
+  if(!target)return;
+  setPlaying(false);setPosition(null);setPending(null);
+  const nextTime=target.time+60;
+  setReplayTime(nextTime);setReplayStartTime(nextTime);
  };
  const togglePlayback=()=>{
   if(playing){setPlaying(false);return}
@@ -316,7 +330,7 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol,initi
     setShowPlaybackWarning(true);
     return;
    }
-   setNote('График уже дошёл до стартовой свечи. Отмотай его назад, чтобы продолжить.');
+   setNote('График уже дошёл до последней доступной минуты. Выбери более раннее время, чтобы продолжить.');
    return;
   }
   setShowPlaybackWarning(false);
@@ -324,16 +338,16 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol,initi
   setPlaying(true);
  };
  return <section className="terminal-workspace">
-  <div className="terminal-main-layout"><aside className="terminal-timeframe-rail" aria-label="Таймфреймы">{TIMEFRAMES.slice().reverse().map(x=><button key={x} className={tf===x?"selected":""} onClick={()=>changeTimeframe(x)}>{x}</button>)}</aside>
+  {(dataLoading||!baseHistory.length)&&<div className="terminal-data-state">{dataLoading?'Загружаю исторические данные M1...':dataError||'Нет загруженных исторических данных.'}</div>}<div className="terminal-main-layout"><aside className="terminal-timeframe-rail" aria-label="Таймфреймы">{TIMEFRAMES.slice().reverse().map(x=><button key={x} className={tf===x?"selected":""} onClick={()=>changeTimeframe(x)}>{x}</button>)}</aside>
    <div className="terminal-chart-column"><article className="terminal-chart-card">
-    <div className="terminal-chart-heading"><div><b>{symbol}</b><span> · {tf}</span></div><div className="terminal-chart-tools"><button onClick={zoomOut}>−</button><button onClick={zoomIn}>+</button><button onClick={resetView}>Сбросить</button></div></div>
-    <div className="terminal-chart terminal-tv-chart"><div className="terminal-drawing-stage"><div ref={chartHost} className="terminal-chart-canvas terminal-chart-stage"></div><div className="terminal-drawing-clip" style={{width:drawingArea.width,height:drawingArea.height}}><svg className="terminal-drawing-overlay" data-view={viewVersion} viewBox={`0 0 ${drawingArea.width} ${drawingArea.height}`} preserveAspectRatio="none"><defs><marker id="urxo-arrow-head" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L7,3 z" fill="#D94318"/></marker></defs>{renderedDrawings.map(({drawing:d,points:q,width:w,height:h})=>{const a=q[0],b=q[1]||a,color=selectedDrawing===d.id?"#D94318":"#D18B18";if(d.type==="hline")return <g key={d.id}><line x1="0" x2={w} y1={a.y} y2={a.y} stroke={color} strokeWidth="1.5" strokeDasharray="6 4"/><text x="8" y={a.y-6} fill={color} fontSize="11">{fmt(d.points[0].price)}</text></g>;if(d.type==="vline")return <line key={d.id} x1={a.x} x2={a.x} y1="0" y2={h} stroke={color} strokeWidth="1.5" strokeDasharray="6 4"/>;if(d.type==="text")return <text key={d.id} x={a.x+5} y={a.y-8} fill={color} fontSize="13" fontWeight="700">{d.text}</text>;if(d.type==="rectangle")return <rect key={d.id} x={Math.min(a.x,b.x)} y={Math.min(a.y,b.y)} width={Math.max(1,Math.abs(b.x-a.x))} height={Math.max(1,Math.abs(b.y-a.y))} fill="rgba(217,67,24,.10)" stroke={color} strokeWidth="1.5"/>;return <g key={d.id}><line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={color} strokeWidth="1.8" markerEnd={d.type==="arrow"?"url(#urxo-arrow-head)":undefined}/></g>})}{renderedDrawings.filter(x=>x.drawing.id===selectedDrawing).map(({drawing:d,points:q})=><g key={'handles-'+d.id}>{q.map((p,i)=><circle key={i} cx={p.x} cy={p.y} r="5" fill="#FAF9F5" stroke="#D94318" strokeWidth="2"/>)}</g>)}{renderedDraft&&<>{draftPoint?.preview&&renderedDraft.first&&(drawMode==="rectangle"?<rect x={Math.min(renderedDraft.first.x,renderedDraft.x)} y={Math.min(renderedDraft.first.y,renderedDraft.y)} width={Math.max(1,Math.abs(renderedDraft.x-renderedDraft.first.x))} height={Math.max(1,Math.abs(renderedDraft.y-renderedDraft.first.y))} fill="rgba(217,67,24,.10)" stroke="#D94318" strokeWidth="1.5" strokeDasharray="5 4"/>:<line x1={renderedDraft.first.x} y1={renderedDraft.first.y} x2={renderedDraft.x} y2={renderedDraft.y} stroke="#D94318" strokeWidth="1.8" strokeDasharray="5 4"/>)}<circle cx={renderedDraft.x} cy={renderedDraft.y} r="5" fill="#D94318" stroke="#FAF9F5" strokeWidth="2"/></>}</svg></div></div><div className="terminal-chart-footer"><span>ПОКАЗАНО {visibleData.length} / {history.length} СВЕЧЕЙ</span><span>{new Date(current.time*1000).toISOString().slice(0,16).replace('T',' ') } UTC</span></div></div>
-    <div className="terminal-chart-bottom"><div><small>ТЕКУЩАЯ ЦЕНА</small><b>{fmt(price)}</b></div><div><small>ПОЗИЦИЯ В ИСТОРИИ</small><b>{Math.round(visibleEnd/history.length*100)}%</b></div></div>
+    <div className="terminal-chart-heading"><div><b>{symbol}</b><span> · {tf}</span></div><label className="terminal-replay-time">ДАТА И ВРЕМЯ UTC<input type="datetime-local" value={replayInputValue} min={minReplayInput} max={maxReplayInput} disabled={!baseHistory.length||dataLoading} onChange={e=>changeReplayTime(e.target.value)}/></label><div className="terminal-chart-tools"><button onClick={zoomOut}>−</button><button onClick={zoomIn}>+</button><button onClick={resetView}>Сбросить</button></div></div>
+    <div className="terminal-chart terminal-tv-chart"><div className="terminal-drawing-stage"><div ref={chartHost} className="terminal-chart-canvas terminal-chart-stage"></div><div className="terminal-drawing-clip" style={{width:drawingArea.width,height:drawingArea.height}}><svg className="terminal-drawing-overlay" data-view={viewVersion} viewBox={`0 0 ${drawingArea.width} ${drawingArea.height}`} preserveAspectRatio="none"><defs><marker id="urxo-arrow-head" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L7,3 z" fill="#D94318"/></marker></defs>{renderedDrawings.map(({drawing:d,points:q,width:w,height:h})=>{const a=q[0],b=q[1]||a,color=selectedDrawing===d.id?"#D94318":"#D18B18";if(d.type==="hline")return <g key={d.id}><line x1="0" x2={w} y1={a.y} y2={a.y} stroke={color} strokeWidth="1.5" strokeDasharray="6 4"/><text x="8" y={a.y-6} fill={color} fontSize="11">{fmt(d.points[0].price)}</text></g>;if(d.type==="vline")return <line key={d.id} x1={a.x} x2={a.x} y1="0" y2={h} stroke={color} strokeWidth="1.5" strokeDasharray="6 4"/>;if(d.type==="text")return <text key={d.id} x={a.x+5} y={a.y-8} fill={color} fontSize="13" fontWeight="700">{d.text}</text>;if(d.type==="rectangle")return <rect key={d.id} x={Math.min(a.x,b.x)} y={Math.min(a.y,b.y)} width={Math.max(1,Math.abs(b.x-a.x))} height={Math.max(1,Math.abs(b.y-a.y))} fill="rgba(217,67,24,.10)" stroke={color} strokeWidth="1.5"/>;return <g key={d.id}><line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={color} strokeWidth="1.8" markerEnd={d.type==="arrow"?"url(#urxo-arrow-head)":undefined}/></g>})}{renderedDrawings.filter(x=>x.drawing.id===selectedDrawing).map(({drawing:d,points:q})=><g key={'handles-'+d.id}>{q.map((p,i)=><circle key={i} cx={p.x} cy={p.y} r="5" fill="#FAF9F5" stroke="#D94318" strokeWidth="2"/>)}</g>)}{renderedDraft&&<>{draftPoint?.preview&&renderedDraft.first&&(drawMode==="rectangle"?<rect x={Math.min(renderedDraft.first.x,renderedDraft.x)} y={Math.min(renderedDraft.first.y,renderedDraft.y)} width={Math.max(1,Math.abs(renderedDraft.x-renderedDraft.first.x))} height={Math.max(1,Math.abs(renderedDraft.y-renderedDraft.first.y))} fill="rgba(217,67,24,.10)" stroke="#D94318" strokeWidth="1.5" strokeDasharray="5 4"/>:<line x1={renderedDraft.first.x} y1={renderedDraft.first.y} x2={renderedDraft.x} y2={renderedDraft.y} stroke="#D94318" strokeWidth="1.8" strokeDasharray="5 4"/>)}<circle cx={renderedDraft.x} cy={renderedDraft.y} r="5" fill="#D94318" stroke="#FAF9F5" strokeWidth="2"/></>}</svg></div></div><div className="terminal-chart-footer"><span>ПОКАЗАНО {visibleData.length} / {history.length} СВЕЧЕЙ</span><span>{replayTime?new Date(replayTime*1000).toISOString().slice(0,16).replace('T',' '):'—'} UTC</span></div></div>
+    <div className="terminal-chart-bottom"><div><small>ТЕКУЩАЯ ЦЕНА</small><b>{fmt(price)}</b></div><div><small>ПОЗИЦИЯ В ИСТОРИИ</small><b>{maxCursor>0?Math.round(cursor/maxCursor*100):0}%</b></div></div>
    </article>
    <article className="terminal-playback">
-    <div className="terminal-playback-buttons"><button className="play-main" onClick={togglePlayback}>{playing?'Ⅱ Пауза':'▶ Воспроизвести'}</button><button onClick={stepBack} disabled={cursor===0}>← Назад</button><button onClick={stepForward} disabled={cursor>=maxCursor}>Вперёд →</button><button onClick={restart}>К началу</button></div>
+    <div className="terminal-playback-buttons"><button className="play-main" onClick={togglePlayback}>{playing?'Ⅱ Пауза':'▶ Воспроизвести'}</button><button onClick={stepBack} disabled={!baseHistory.length||cursor<=0}>← Назад</button><button onClick={stepForward} disabled={!baseHistory.length||cursor>=maxCursor}>Вперёд →</button><button onClick={restart}>К началу</button></div>
     <div className="terminal-speed">{SPEEDS.map(x=><button key={x} className={speed===x?'selected':''} onClick={()=>setSpeed(x)}>{x}x</button>)}</div>
-    <div className="terminal-scrubber"><input aria-label="Позиция на полной шкале исторических свечей" type="range" min="0" max={history.length-1} value={cursor} onChange={e=>seek(Math.min(Number(e.target.value),maxCursor))}/><div><span>0</span><span>{cursor.toLocaleString('ru-RU')} / {(history.length-1).toLocaleString('ru-RU')}</span><span>{history.length-1}</span></div></div>
+    <div className="terminal-scrubber"><input aria-label="Позиция на полной шкале исторических свечей" type="range" min="0" max={Math.max(0,maxCursor)} value={Math.max(0,cursor)} onChange={e=>seek(Math.min(Number(e.target.value),maxCursor))}/><div><span>0</span><span>{cursor.toLocaleString('ru-RU')} / {maxCursor.toLocaleString('ru-RU')}</span><span>{maxCursor}</span></div></div>
    </article>
    </div>
    <aside className="terminal-controls-column">
@@ -341,7 +355,7 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol,initi
      <label className="terminal-field">Stop Loss<input type="number" step="any" value={slInput} onChange={e=>setSlInput(e.target.value)} placeholder={fmt(price-(symbol==='EUR/USD'?.001:10))}/></label>
      <label className="terminal-field">Take Profit<input type="number" step="any" value={tpInput} onChange={e=>setTpInput(e.target.value)} placeholder={fmt(price+(symbol==='EUR/USD'?.002:20))}/></label>
      <label className="terminal-field">Цена отложенного входа <input type="number" step="any" value={limitInput} onChange={e=>setLimitInput(e.target.value)} placeholder="Пусто = рыночный ордер"/></label>
-     <div className="terminal-order-buttons"><button className="terminal-long" disabled={!!position||!!pending} onClick={()=>submitOrder('LONG')}>Long ↗</button><button className="terminal-short" disabled={!!position||!!pending} onClick={()=>submitOrder('SHORT')}>Short ↘</button></div>
+     <div className="terminal-order-buttons"><button className="terminal-long" disabled={!current||!!position||!!pending} onClick={()=>submitOrder('LONG')}>Long ↗</button><button className="terminal-short" disabled={!current||!!position||!!pending} onClick={()=>submitOrder('SHORT')}>Short ↘</button></div>
      {position&&<div className="terminal-position-info"><div><small>ВХОД</small><b>{fmt(position.entry)}</b></div><div><small>R:R</small><b>1 : {rr.toFixed(2)}</b></div><div><small>SL</small><b className="red">{fmt(position.sl)}</b></div><div><small>TP</small><b className="green">{fmt(position.tp)}</b></div><button className="terminal-cancel" onClick={()=>{setPosition(null);setNote('Позиция закрыта вручную без начисления очков.')}}>Закрыть вручную</button></div>}
      {pending&&<div className="terminal-pending"><b>{pending.side} LIMIT · {fmt(pending.price)}</b><button onClick={()=>{setPending(null);setNote('Отложенная заявка отменена.')}}>Отменить заявку</button></div>}
      <p className="terminal-note">{note||'Ордер исполнится по правилам исторических OHLC-свечей. При касании SL и TP в одной свече приоритет у SL.'}</p>

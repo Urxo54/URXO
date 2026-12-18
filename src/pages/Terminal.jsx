@@ -347,7 +347,7 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol,initi
    <article className="terminal-playback">
     <div className="terminal-playback-buttons"><button className="play-main" onClick={togglePlayback}>{playing?'Ⅱ Пауза':'▶ Воспроизвести'}</button><button onClick={stepBack} disabled={!baseHistory.length||cursor<=0}>← Назад</button><button onClick={stepForward} disabled={!baseHistory.length||cursor>=maxCursor}>Вперёд →</button><button onClick={restart}>К началу</button></div>
     <div className="terminal-speed">{SPEEDS.map(x=><button key={x} className={speed===x?'selected':''} onClick={()=>setSpeed(x)}>{x}x</button>)}</div>
-    <div className="terminal-scrubber"><input aria-label="Позиция на полной шкале исторических свечей" type="range" min="0" max={Math.max(0,maxCursor)} value={Math.max(0,cursor)} onChange={e=>seek(Math.min(Number(e.target.value),maxCursor))}/><div><span>0</span><span>{cursor.toLocaleString('ru-RU')} / {maxCursor.toLocaleString('ru-RU')}</span><span>{maxCursor}</span></div></div>
+    <div className="terminal-scrubber"><input aria-label="Момент воспроизведения на минутной истории" type="range" min="0" max={Math.max(0,maxCursor)} value={Math.max(0,cursor)} onChange={e=>seek(Math.min(Number(e.target.value),maxCursor))}/><div><span>{minReplayInput.replace('T',' ')}</span><span>{replayInputValue.replace('T',' ') } UTC</span><span>{maxReplayInput.replace('T',' ')}</span></div></div>
    </article>
    </div>
    <aside className="terminal-controls-column">

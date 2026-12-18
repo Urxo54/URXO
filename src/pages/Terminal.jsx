@@ -265,10 +265,11 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
    const width=Math.max(1,Math.min(hostWidth,chart.timeScale().width()));
    const timeScaleHeight=typeof chart.timeScale().height==='function'?chart.timeScale().height():30;
    const height=Math.max(1,hostHeight-timeScaleHeight);
-   const next=projectDrawings({chart,series,drawings,data:visibleDataRef.current}).map(item=>({...item,width,height}));
+   const timeframeSeconds=tfSeconds[tfRef.current];
+   const next=projectDrawings({chart,series,drawings,data:visibleDataRef.current,timeframeSeconds}).map(item=>({...item,width,height}));
    setDrawingArea({width,height});
    setRenderedDrawings(next);
-   setRenderedDraft(draftPoint?{...projectAnchor({chart,series,anchor:draftPoint.preview||draftPoint,data:visibleDataRef.current}),first:projectAnchor({chart,series,anchor:draftPoint,data:visibleDataRef.current})}:null);
+   setRenderedDraft(draftPoint?{...projectAnchor({chart,series,anchor:draftPoint.preview||draftPoint,data:visibleDataRef.current,timeframeSeconds}),first:projectAnchor({chart,series,anchor:draftPoint,data:visibleDataRef.current,timeframeSeconds})}:null);
   }catch(error){
    console.error('URXO drawing render failed:',error);
    setRenderedDrawings([]);

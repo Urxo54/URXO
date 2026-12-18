@@ -55,39 +55,34 @@ export function projectAnchor({ chart, series, anchor, data: sourceData }) {
   const data = sourceData?.length ? sourceData : series.data();
   if (!data.length) return null;
 
-  // Resolve the saved timestamp against the active timeframe's actual bars.
-  // timeToIndex is not part of Lightweight Charts' public API, so find the
-  // nearest timestamp in the supplied series data and convert that bar to x.
-  let lo = 0, hi = data.length - 1;
+  // Keep the original timestamp exact. If this timeframe has no bar at that
+  // timestamp, project fractionally between surrounding bars instead of
+  // snapping to a nearby candle and shifting the drawing on every TF change.
+  let lo = 0;
+  let hi = data.length - 1;
   while (lo <= hi) {
     const mid = (lo + hi) >> 1;
-    if (data[mid].time === anchor.time) {
-      lo = mid;
-      hi = mid;
-      break;
-    }
     if (data[mid].time < anchor.time) lo = mid + 1;
     else hi = mid - 1;
   }
 
-  let x = null;
-  const rightIndex = Math.max(0, Math.min(data.length - 1, lo));
-  const leftIndex = Math.max(0, Math.min(data.length - 1, hi));
-  const nearestIndex = Math.abs(data[rightIndex].time - anchor.time) <
-    Math.abs(data[leftIndex].time - anchor.time) ? rightIndex : leftIndex;
-
-  if (anchor.time <= data[data.length - 1].time) {
-    // Historical anchors snap to the nearest candle on the new timeframe.
-    x = timeScale.timeToCoordinate(data[nearestIndex].time);
-  } else {
-    // Keep drawings placed in the empty future area to the right of history.
+  let logical;
+  if (lo < data.length && data[lo].time === anchor.time) {
+    logical = lo;
+  } else if (lo <= 0) {
+    logical = (anchor.time - data[0].time) / intervalAround(data, 0, 60);
+  } else if (lo >= data.length) {
     const lastIndex = data.length - 1;
-    const lastTime = data[lastIndex].time;
-    const interval = intervalAround(data, lastIndex, 60);
-    const logical = lastIndex + (anchor.time - lastTime) / interval;
-    x = timeScale.logicalToCoordinate(logical);
+    logical = lastIndex + (anchor.time - data[lastIndex].time) / intervalAround(data, lastIndex, 60);
+  } else {
+    const left = lo - 1;
+    const right = lo;
+    const span = data[right].time - data[left].time;
+    const fraction = span > 0 ? (anchor.time - data[left].time) / span : 0;
+    logical = left + fraction;
   }
 
+  const x = timeScale.logicalToCoordinate(logical);
   const y = series.priceToCoordinate(anchor.price);
   return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : null;
 }

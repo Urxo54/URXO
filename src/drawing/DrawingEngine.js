@@ -55,14 +55,32 @@ export function projectAnchor({ chart, series, anchor, data: sourceData }) {
   const data = sourceData?.length ? sourceData : series.data();
   if (!data.length) return null;
 
-  // Match TradingView: resolve a saved timestamp to the nearest available bar
-  // on the active timeframe. Never interpolate between bars across gaps.
-  const nearestIndex = timeScale.timeToIndex(anchor.time, true);
+  // Resolve the saved timestamp against the active timeframe's actual bars.
+  // timeToIndex is not part of Lightweight Charts' public API, so find the
+  // nearest timestamp in the supplied series data and convert that bar to x.
+  let lo = 0, hi = data.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    if (data[mid].time === anchor.time) {
+      lo = mid;
+      hi = mid;
+      break;
+    }
+    if (data[mid].time < anchor.time) lo = mid + 1;
+    else hi = mid - 1;
+  }
+
   let x = null;
-  if (Number.isFinite(nearestIndex)) {
-    x = timeScale.logicalToCoordinate(nearestIndex);
+  const rightIndex = Math.max(0, Math.min(data.length - 1, lo));
+  const leftIndex = Math.max(0, Math.min(data.length - 1, hi));
+  const nearestIndex = Math.abs(data[rightIndex].time - anchor.time) <
+    Math.abs(data[leftIndex].time - anchor.time) ? rightIndex : leftIndex;
+
+  if (anchor.time <= data[data.length - 1].time) {
+    // Historical anchors snap to the nearest candle on the new timeframe.
+    x = timeScale.timeToCoordinate(data[nearestIndex].time);
   } else {
-    // Support drawings placed in the empty future area.
+    // Keep drawings placed in the empty future area to the right of history.
     const lastIndex = data.length - 1;
     const lastTime = data[lastIndex].time;
     const interval = intervalAround(data, lastIndex, 60);

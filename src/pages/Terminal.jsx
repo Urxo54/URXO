@@ -1,6 +1,7 @@
 import React,{useEffect,useMemo,useRef,useState} from 'react';
 import {createChart,CandlestickSeries,ColorType,CrosshairMode} from 'lightweight-charts';
 import { createChartAnchor, projectAnchor, projectDrawings } from '../drawing/DrawingEngine.js';
+import { loadMarketHistory } from '../data/marketData.js';
 
 const TIMEFRAMES=['MN1','W1','D1','H12','H8','H6','H4','H2','H1','M30','M15','M5','M1'];
 const SPEEDS=[1,2,5,10];
@@ -8,37 +9,29 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const fmt=(n)=>Number(n).toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:5});
 const tfSeconds={MN1:2592000,W1:604800,D1:86400,H12:43200,H8:28800,H6:21600,H4:14400,H2:7200,H1:3600,M30:1800,M15:900,M5:300,M1:60};
 
-function makeBaseHistory(symbol){
- let seed=symbol.split('').reduce((a,c)=>a+c.charCodeAt(0),21613);
- const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
- let price=symbol==='EUR/USD'?1.085:symbol==='XAU/USD'?2050:17500;
- const out=[];let time=Date.UTC(2018,0,1)/1000;
- for(let i=0;i<52000;i++){
-  const volatility=(symbol==='EUR/USD'?.00075:symbol==='XAU/USD'?2.8:24)/Math.sqrt(60);
-  const open=price, drift=(rand()-.49)*volatility*2.8+Math.sin(i/115)*volatility*.18;
-  const close=Math.max(.0001,open+drift),high=Math.max(open,close)+rand()*volatility*.8,low=Math.min(open,close)-rand()*volatility*.8;
-  out.push({time,open,high,low,close});price=close;time+=60;
+function periodStart(time,tf){
+ const d=new Date(time*1000);
+ if(tf==='MN1')return Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),1)/1000;
+ if(tf==='W1'){
+  const day=(d.getUTCDay()+6)%7;
+  return Math.floor(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()-day)/1000);
  }
- return out;
+ if(tf==='D1')return Math.floor(time/86400)*86400;
+ return Math.floor(time/tfSeconds[tf])*tfSeconds[tf];
 }
 function aggregate(base,tf){
  if(tf==='M1')return base;
- const unit=tfSeconds[tf],groups=new Map();
+ const groups=new Map();
  base.forEach(c=>{
-  const d=new Date(c.time*1000);let start;
-  if(tf==='MN1')start=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),1)/1000;
-  else if(tf==='W1'){const day=(d.getUTCDay()+6)%7;start=Math.floor(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()-day)/1000)}
-  else if(tf==='D1')start=Math.floor(c.time/86400)*86400;
-  else start=Math.floor(c.time/unit)*unit;
+  const start=periodStart(c.time,tf);
   const old=groups.get(start);
   if(!old)groups.set(start,{time:start,open:c.open,high:c.high,low:c.low,close:c.close});
-  else{old.high=Math.max(old.high,c.high);old.low=Math.min(old.low,c.low);old.close=c.close}
+  else{old.high=Math.max(old.high,c.high);old.low=Math.min(old.low,c.low);old.close=c.close;}
  });
  return [...groups.values()];
 }
-
-function indexAtOrBefore(data, time) {
- let lo=0,hi=data.length-1,best=0;
+function indexAtOrBefore(data,time){
+ let lo=0,hi=data.length-1,best=-1;
  while(lo<=hi){
   const mid=(lo+hi)>>1;
   if(data[mid].time<=time){best=mid;lo=mid+1;}
@@ -46,51 +39,81 @@ function indexAtOrBefore(data, time) {
  }
  return best;
 }
+function indexAtOrAfter(data,time){
+ let lo=0,hi=data.length;
+ while(lo<hi){
+  const mid=(lo+hi)>>1;
+  if(data[mid].time<time)lo=mid+1;
+  else hi=mid;
+ }
+ return lo;
+}
 
-export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol}){
+export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol,initialTime=null}){
  const[tf,setTf]=useState('H1'),[playing,setPlaying]=useState(false),[speed,setSpeed]=useState(1),[showPlaybackWarning,setShowPlaybackWarning]=useState(false);
  const[position,setPosition]=useState(null),[pending,setPending]=useState(null),[drawMode,setDrawMode]=useState('none');
- const[annotation,setAnnotation]=useState(''),[note,setNote]=useState(''),[session,setSession]=useState(0),[analysis,setAnalysis]=useState(false);
+ const[annotation,setAnnotation]=useState(''),[note,setNote]=useState(''),[analysis,setAnalysis]=useState(false);
  const[editDrawingId,setEditDrawingId]=useState(null),[editPointIndex,setEditPointIndex]=useState(null),[noteModal,setNoteModal]=useState(false),[noteDraft,setNoteDraft]=useState(''),[noteAnchor,setNoteAnchor]=useState(null),[editingTextId,setEditingTextId]=useState(null);
  const chartHost=useRef(null),chartRef=useRef(null),candleRef=useRef(null),priceLines=useRef([]),drawModeRef=useRef('cursor'),annotationRef=useRef('');
- const baseHistory=useMemo(()=>makeBaseHistory(symbol),[symbol,session]);
- const history=useMemo(()=>aggregate(baseHistory,tf),[baseHistory,tf]);
- const historyRef=useRef(history);historyRef.current=history;
- const tfRef=useRef(tf);tfRef.current=tf;
- const [startTime,setStartTime]=useState(()=>baseHistory[Math.floor(baseHistory.length*.35)]?.time??baseHistory[0]?.time);
- const [cursor,setCursor]=useState(0),[slInput,setSlInput]=useState(''),[tpInput,setTpInput]=useState(''),[limitInput,setLimitInput]=useState('');
- const [closed,setClosed]=useState([]),[zones,setZones]=useState([]);
- const [drawings,setDrawings]=useState([]),[draftPoint,setDraftPoint]=useState(null),[selectedDrawing,setSelectedDrawing]=useState(null),[viewVersion,setViewVersion]=useState(0),[renderedDrawings,setRenderedDrawings]=useState([]),[renderedDraft,setRenderedDraft]=useState(null),[drawingArea,setDrawingArea]=useState({width:1,height:1});
+ const[baseHistory,setBaseHistory]=useState([]),[dataLoading,setDataLoading]=useState(true),[dataError,setDataError]=useState('');
+ const[replayTime,setReplayTime]=useState(null),[replayStartTime,setReplayStartTime]=useState(null);
+ const[slInput,setSlInput]=useState(''),[tpInput,setTpInput]=useState(''),[limitInput,setLimitInput]=useState('');
+ const[closed,setClosed]=useState([]),[zones,setZones]=useState([]);
+ const[drawings,setDrawings]=useState([]),[draftPoint,setDraftPoint]=useState(null),[selectedDrawing,setSelectedDrawing]=useState(null),[viewVersion,setViewVersion]=useState(0),[renderedDrawings,setRenderedDrawings]=useState([]),[renderedDraft,setRenderedDraft]=useState(null),[drawingArea,setDrawingArea]=useState({width:1,height:1});
+ const[marks,setMarks]=useState([]);
  const draftPointRef=useRef(null),drawingsRef=useRef([]),editDrawingRef=useRef(null),editPointIndexRef=useRef(null),dragHandleRef=useRef(null);
  const renderedDrawingsRef=useRef([]),selectedDrawingRef=useRef(null);
  renderedDrawingsRef.current=renderedDrawings;selectedDrawingRef.current=selectedDrawing;
  useEffect(()=>{drawModeRef.current=drawMode;annotationRef.current=annotation;draftPointRef.current=draftPoint;drawingsRef.current=drawings;editDrawingRef.current=editDrawingId;editPointIndexRef.current=editPointIndex},[drawMode,annotation,draftPoint,drawings,editDrawingId,editPointIndex]);
- const mappedStart=indexAtOrBefore(history,startTime);
- // Monthly history can contain only a few bars; never clamp beyond its valid indexes.
- const start=Math.max(0,Math.min(Math.max(0,history.length-1),mappedStart<0?history.length-1:mappedStart));
- const visibleEnd=Math.min(history.length,cursor+1);
- const visibleData=useMemo(()=>history.slice(0,visibleEnd),[history,visibleEnd]);
+
+ const history=useMemo(()=>aggregate(baseHistory,tf),[baseHistory,tf]);
+ const historyRef=useRef(history);historyRef.current=history;
+ const tfRef=useRef(tf);tfRef.current=tf;
+ const cursor=useMemo(()=>indexAtOrBefore(baseHistory,(replayTime??0)-60),[baseHistory,replayTime]);
+ const maxCursor=baseHistory.length-1;
+ const visibleData=useMemo(()=>{
+  if(cursor<0||!baseHistory.length)return [];
+  if(tf==='M1')return history.slice(0,cursor+1);
+  const currentM1=baseHistory[cursor];
+  if(!currentM1)return [];
+  const groupStart=periodStart(currentM1.time,tf);
+  const barIndex=indexAtOrAfter(history,groupStart);
+  const minuteIndex=indexAtOrAfter(baseHistory,groupStart);
+  const partial=aggregate(baseHistory.slice(minuteIndex,cursor+1),tf).at(-1);
+  return [...history.slice(0,barIndex),...(partial?[partial]:[])];
+ },[baseHistory,cursor,tf,history]);
+ const visibleEnd=visibleData.length;
  const visibleDataRef=useRef(visibleData);visibleDataRef.current=visibleData;
- const current=history[cursor]||history[start];
+ const current=visibleData[visibleData.length-1]||null;
  const price=current?.close??0;
- const [marks,setMarks]=useState([]);
- const maxCursor=start;
  const risk=position?Math.abs(position.entry-position.sl):0;
  const reward=position?Math.abs(position.tp-position.entry):0;
  const rr=risk?reward/risk:0;
- const clearLines=()=>{if(chartRef.current){priceLines.current.forEach(x=>{try{candleRef.current?.removePriceLine(x)}catch{}})}priceLines.current=[]};
- const addLine=(value,color,title)=>{if(!candleRef.current||!Number.isFinite(value))return;const line=candleRef.current.createPriceLine({price:value,color,lineWidth:2,lineStyle:2,axisLabelVisible:true,title});priceLines.current.push(line)};
+
  useEffect(()=>{
-  const randomIndex=Math.floor(baseHistory.length*(.1+Math.random()*.8));
-  setStartTime(baseHistory[randomIndex]?.time??baseHistory[0]?.time);
-  setCursor(0);setPlaying(false);setPosition(null);setPending(null);setClosed([]);setMarks([]);setZones([]);setDrawings([]);setDraftPoint(null);setSelectedDrawing(null);setDrawMode('cursor');
- },[symbol,session]);
- useEffect(()=>{
-  const index=indexAtOrBefore(history,startTime);
-  const target=clamp(index,0,Math.max(0,history.length-1));
-  setCursor(target);
-  setPlaying(false);
- },[history,startTime]);
+  let cancelled=false;
+  setDataLoading(true);setDataError('');setBaseHistory([]);setReplayTime(null);setReplayStartTime(null);
+  loadMarketHistory(symbol).then(data=>{
+   if(cancelled)return;
+   if(!data.length){setBaseHistory([]);setDataError('Исторические данные не найдены. Сначала импортируй ZIP-архив M1 в разделе «Архив».');return;}
+   setBaseHistory(data);
+   const parsed=initialTime?(Date.parse(initialTime.endsWith('Z')?initialTime:(initialTime.length===16?initialTime+':00Z':initialTime+'Z'))/1000):NaN;
+   const defaultTime=data[Math.floor(data.length*.35)].time+60;
+   const requested=Number.isFinite(parsed)?parsed:defaultTime;
+   const bounded=Math.max(data[0].time+60,Math.min(data[data.length-1].time+60,requested));
+   const index=indexAtOrBefore(data,bounded-60);
+   const actualTime=data[Math.max(0,index)].time+60;
+   setReplayTime(actualTime);setReplayStartTime(actualTime);
+   setPlaying(false);setPosition(null);setPending(null);setClosed([]);setMarks([]);setZones([]);
+   setDrawings([]);setDraftPoint(null);setSelectedDrawing(null);setDrawMode('cursor');
+  }).catch(error=>{
+   if(!cancelled){setBaseHistory([]);setDataError(error?.message||'Не удалось загрузить исторические данные.');}
+  }).finally(()=>{if(!cancelled)setDataLoading(false)});
+  return()=>{cancelled=true};
+ },[symbol,initialTime]);
+
+ const clearLines=()=>{if(chartRef.current){priceLines.current.forEach(x=>{try{candleRef.current?.removePriceLine(x)}catch{}})}priceLines.current=[];};
+ const addLine=(value,color,title)=>{if(!candleRef.current||!Number.isFinite(value))return;const line=candleRef.current.createPriceLine({price:value,color,lineWidth:2,lineStyle:2,axisLabelVisible:true,title});priceLines.current.push(line);};
  const drawingHitTest=(x,y)=>{
   const tolerance=10;
   const currentRendered=renderedDrawingsRef.current;

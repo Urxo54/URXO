@@ -1,13 +1,6 @@
-// Drawing anchors follow TradingView's time/price model.
-// A drawing point is snapped to an actual bar time when it is created.
-// When the timeframe changes, that timestamp is mapped to the nearest bar
-// on the new time scale (rather than interpolated between unrelated bars).
-
-function asUnixTime(value) {
-  if (typeof value === 'number' && Number.isFinite(value)) return value;
-  if (value && typeof value === 'object' && Number.isFinite(value.timestamp)) return value.timestamp;
-  return null;
-}
+// Drawings use continuous time/price anchors, never candle-snapped anchors.
+// The source candles are used only to translate between chart X coordinates
+// and timestamps. The stored timestamp itself is never rounded or rewritten.
 
 function intervalAround(data, index, fallback) {
   if (!data?.length) return Math.max(1, fallback || 60);
@@ -18,35 +11,34 @@ function intervalAround(data, index, fallback) {
   return Math.max(1, span || fallback || 60);
 }
 
+function timeAtLogical(data, logical, fallback) {
+  if (!data?.length || !Number.isFinite(logical)) return null;
+  const last = data.length - 1;
+  if (logical < 0) return data[0].time + logical * intervalAround(data, 0, fallback);
+  if (logical > last) return data[last].time + (logical - last) * intervalAround(data, last, fallback);
+
+  const left = Math.floor(logical);
+  const fraction = logical - left;
+  if (fraction === 0 || left === last) return data[left].time;
+  return data[left].time + (data[left + 1].time - data[left].time) * fraction;
+}
+
 export function createChartAnchor({ chart, series, point, timeframeSeconds, data: sourceData }) {
   if (!chart || !series || !point) return null;
   const timeScale = chart.timeScale();
   const data = sourceData?.length ? sourceData : series.data();
   if (!data.length) return null;
 
+  // coordinateToLogical preserves fractional X positions between bars.
+  // Convert that fraction to continuous time; do not call coordinateToTime,
+  // because Lightweight Charts returns the time of a nearby actual bar.
   const logical = timeScale.coordinateToLogical(point.x);
   if (!Number.isFinite(logical)) return null;
 
-  // Lightweight Charts returns the time of the bar under the pointer.
-  // This is the same snap-to-bar behavior documented by TradingView drawings.
-  let time = asUnixTime(timeScale.coordinateToTime(point.x));
-
-  // The blank area after the final candle remains a valid drawing surface.
-  // There is no bar there, so extrapolate only for that explicit future area.
-  if (!Number.isFinite(time)) {
-    const lastIndex = data.length - 1;
-    const nearestIndex = Math.max(0, Math.min(lastIndex, Math.round(logical)));
-    const interval = intervalAround(data, nearestIndex, timeframeSeconds);
-    const baseTime = logical > lastIndex
-      ? data[lastIndex].time
-      : data[0].time;
-    const baseIndex = logical > lastIndex ? lastIndex : 0;
-    time = baseTime + (logical - baseIndex) * interval;
-  }
-
+  const time = timeAtLogical(data, logical, timeframeSeconds);
   const price = series.coordinateToPrice(point.y);
   if (!Number.isFinite(time) || !Number.isFinite(price)) return null;
-  return { time, logical, price };
+  return { time, price };
 }
 
 export function projectAnchor({ chart, series, anchor, data: sourceData }) {
@@ -55,9 +47,8 @@ export function projectAnchor({ chart, series, anchor, data: sourceData }) {
   const data = sourceData?.length ? sourceData : series.data();
   if (!data.length) return null;
 
-  // Keep the original timestamp exact. If this timeframe has no bar at that
-  // timestamp, project fractionally between surrounding bars instead of
-  // snapping to a nearby candle and shifting the drawing on every TF change.
+  // Find the fractional logical position for the exact saved timestamp.
+  // This interpolates between bars without changing the saved timestamp.
   let lo = 0;
   let hi = data.length - 1;
   while (lo <= hi) {

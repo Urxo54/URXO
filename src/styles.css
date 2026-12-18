@@ -990,3 +990,9 @@ body{
 .archive-instruments-heading{display:flex;justify-content:space-between;align-items:center;margin:20px 0 12px;color:var(--muted);font:11px 'DM Mono'}
 .archive-instruments-heading span{font-family:'DM Sans'}
 @media(max-width:650px){.archive-import{grid-template-columns:1fr}.archive-file-button{justify-self:start}.archive-instruments-heading{align-items:flex-start;gap:10px;flex-direction:column}}
+
+.terminal-replay-time{display:flex;flex-direction:column;gap:5px;color:var(--muted);font:9px 'DM Mono';letter-spacing:.08em}
+.terminal-replay-time input{min-width:190px;padding:8px 10px;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--ink);font:11px 'DM Mono'}
+.terminal-data-state{margin:0 0 14px;padding:14px 18px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--muted);font-size:13px}
+.terminal-chart-heading{flex-wrap:wrap}
+@media(max-width:720px){.terminal-replay-time{width:100%}.terminal-replay-time input{width:100%}}

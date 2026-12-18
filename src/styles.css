@@ -974,3 +974,19 @@ body{
   z-index:2!important;
   pointer-events:auto!important;
 }
+
+.archive-import{display:grid;grid-template-columns:1fr auto;gap:18px;align-items:center;margin:24px 0 34px}
+.archive-import h2{font:700 24px 'DM Sans';margin:10px 0}
+.archive-import p{display:block;max-width:680px;margin:8px 0}
+.archive-file-button{display:inline-flex;align-items:center;justify-content:center;position:relative;white-space:nowrap;cursor:pointer}
+.archive-file-button input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.archive-import-status{display:flex;align-items:center;gap:8px;margin-top:12px;color:var(--muted);font:11px 'DM Mono'}
+.archive-status-dot{width:8px;height:8px;border-radius:50%;background:#a49f95}
+.archive-status-dot.ready{background:var(--green)}
+.archive-progress{grid-column:1/-1}
+.archive-progress>div{display:flex;justify-content:space-between;font:11px 'DM Mono';color:var(--muted);margin-bottom:6px}
+.archive-progress progress{width:100%;height:7px;accent-color:var(--orange)}
+.archive-import-message{grid-column:1/-1;margin:0!important;font-size:12px!important}
+.archive-instruments-heading{display:flex;justify-content:space-between;align-items:center;margin:20px 0 12px;color:var(--muted);font:11px 'DM Mono'}
+.archive-instruments-heading span{font-family:'DM Sans'}
+@media(max-width:650px){.archive-import{grid-template-columns:1fr}.archive-file-button{justify-self:start}.archive-instruments-heading{align-items:flex-start;gap:10px;flex-direction:column}}

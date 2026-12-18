@@ -143,7 +143,7 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol,initi
   chartRef.current=chart;candleRef.current=series;
   const onChartClick=param=>{
    if(!param?.point)return;const mode=drawModeRef.current;if(mode==='cursor'&&editDrawingRef.current==null){const hit=drawingHitTest(param.point.x,param.point.y);setSelectedDrawing(hit);selectedDrawingRef.current=hit;if(hit!=null){const d=drawingsRef.current.find(x=>x.id===hit);if(d?.type==='text'&&window.__urxoLastDrawingClick===hit){setNoteAnchor(d.points[0]);setNoteDraft(d.text||'');setEditingTextId(d.id);setNoteModal(true);window.__urxoLastDrawingClick=null}else window.__urxoLastDrawingClick=hit;}return;}
-   const point=createChartAnchor({chart,series,point:param.point,timeframeSeconds:tfSeconds[tfRef.current],data:visibleDataRef.current});
+   const point=createChartAnchor({chart,series,point:param.point,timeframeSeconds:tfSeconds[tfRef.current],timeframe:tfRef.current,data:visibleDataRef.current});
    if(!point)return;
    if(editDrawingRef.current!=null){const id=editDrawingRef.current,index=editPointIndexRef.current;const target=drawingsRef.current.find(x=>x.id===id);if(!target)return;const nextPoints=target.points.map((p,i)=>i===index?point:p);setDrawings(v=>v.map(x=>x.id===id?{...x,points:nextPoints}:x));if(target.points.length>1&&index===0){editPointIndexRef.current=1;setEditPointIndex(1);setNote('Первая точка изменена. Укажи новую вторую точку.');}else{editDrawingRef.current=null;editPointIndexRef.current=null;setEditDrawingId(null);setEditPointIndex(null);setDrawMode('cursor');setNote('Положение рисунка обновлено.');}return;}
    if(mode==='hline'||mode==='vline'){setDrawings(v=>[...v,{id:Date.now()+Math.random(),type:mode,points:[point],text:''}]);setSelectedDrawing(null);setDrawMode('cursor');setNote('Рисунок добавлен на график.');return;}
@@ -164,7 +164,7 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol,initi
   };
   const onChartMove=param=>{
    if(!draftPointRef.current||!param?.point)return;
-   const preview=createChartAnchor({chart,series,point:param.point,timeframeSeconds:tfSeconds[tfRef.current],data:visibleDataRef.current});
+   const preview=createChartAnchor({chart,series,point:param.point,timeframeSeconds:tfSeconds[tfRef.current],timeframe:tfRef.current,data:visibleDataRef.current});
    if(preview)setDraftPoint({...draftPointRef.current,preview});
   };
   chart.subscribeClick(onChartClick);
@@ -189,7 +189,7 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol,initi
    const hit=drawingHitTest(p.x,p.y);
    if(!drag&&hit!=null){
     const d=drawingsRef.current.find(x=>x.id===hit);
-    const start=createChartAnchor({chart,series,point:p,timeframeSeconds:tfSeconds[tfRef.current],data:visibleDataRef.current});
+    const start=createChartAnchor({chart,series,point:p,timeframeSeconds:tfSeconds[tfRef.current],timeframe:tfRef.current,data:visibleDataRef.current});
     if(d&&start)drag={id:hit,mode:'move',start,originalPoints:d.points.map(q=>({...q}))};
     setSelectedDrawing(hit);selectedDrawingRef.current=hit;
    }
@@ -202,7 +202,7 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol,initi
   const onDrawingPointerMove=e=>{
    const drag=dragHandleRef.current;
    if(!drag)return;
-   const p=pointFromEvent(e),anchor=createChartAnchor({chart,series,point:p,timeframeSeconds:tfSeconds[tfRef.current],data:visibleDataRef.current});
+   const p=pointFromEvent(e),anchor=createChartAnchor({chart,series,point:p,timeframeSeconds:tfSeconds[tfRef.current],timeframe:tfRef.current,data:visibleDataRef.current});
    if(!anchor)return;
    if(drag.mode==='point'){
     const {id,index}=drag;
@@ -290,10 +290,10 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol,initi
    const timeScaleHeight=typeof chart.timeScale().height==='function'?chart.timeScale().height():30;
    const height=Math.max(1,hostHeight-timeScaleHeight);
    const timeframeSeconds=tfSeconds[tfRef.current];
-   const next=projectDrawings({chart,series,drawings,data:visibleDataRef.current,timeframeSeconds}).map(item=>({...item,width,height}));
+   const next=projectDrawings({chart,series,drawings,data:visibleDataRef.current,timeframeSeconds,timeframe:tfRef.current}).map(item=>({...item,width,height}));
    setDrawingArea({width,height});
    setRenderedDrawings(next);
-   setRenderedDraft(draftPoint?{...projectAnchor({chart,series,anchor:draftPoint.preview||draftPoint,data:visibleDataRef.current,timeframeSeconds}),first:projectAnchor({chart,series,anchor:draftPoint,data:visibleDataRef.current,timeframeSeconds})}:null);
+   setRenderedDraft(draftPoint?{...projectAnchor({chart,series,anchor:draftPoint.preview||draftPoint,data:visibleDataRef.current,timeframeSeconds,timeframe:tfRef.current}),first:projectAnchor({chart,series,anchor:draftPoint,data:visibleDataRef.current,timeframeSeconds,timeframe:tfRef.current})}:null);
   }catch(error){
    console.error('URXO drawing render failed:',error);
    setRenderedDrawings([]);

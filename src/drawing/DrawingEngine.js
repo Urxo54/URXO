@@ -1,6 +1,5 @@
-// Drawings use continuous time/price anchors, never candle-snapped anchors.
-// The source candles translate between chart X coordinates and timestamps.
-// The saved timestamp and price are never rounded or rewritten.
+// Drawings are anchored to real candle timestamps and exact prices.
+// This keeps the same market-time anchor when the chart timeframe changes.
 
 function intervalFor(data, index, fallback, timeframe) {
   if (!data?.length) return Math.max(1, fallback || 60);
@@ -80,7 +79,6 @@ export function projectAnchor({ chart, series, anchor, data: sourceData, timefra
     logical = lastIndex + (anchor.time - data[lastIndex].time) / intervalFor(data, lastIndex, timeframeSeconds, timeframe);
   } else {
     const left = lo - 1;
-    const right = lo;
     const interval = intervalFor(data, left, timeframeSeconds, timeframe);
     logical = left + (anchor.time - data[left].time) / interval;
   }
@@ -90,7 +88,7 @@ export function projectAnchor({ chart, series, anchor, data: sourceData, timefra
   return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : null;
 }
 
-export function projectDrawings({ chart, series, drawings, data, timeframeSeconds }) {
+export function projectDrawings({ chart, series, drawings, data, timeframeSeconds, timeframe }) {
   return drawings.map((drawing) => ({
     drawing,
     points: drawing.points.map((anchor) => projectAnchor({

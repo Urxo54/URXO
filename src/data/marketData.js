@@ -42,7 +42,7 @@ async function readCsvFiles(prefix) {
 }
 
 function isAnnualFile(name) {
-  const match = name.match(/-(\\d{4})-01-01-(\\d{4})-01-01\\.csv$/);
+  const match = name.match(/-(\d{4})-01-01-(\d{4})-01-01\.csv$/);
   return !!match && Number(match[2]) === Number(match[1]) + 1;
 }
 
@@ -74,7 +74,7 @@ export async function loadMarketHistory(symbol) {
   const candles = [];
   const seen = new Set();
   for (const file of files) {
-    const lines = file.csv.split(/\\r?\\n/);
+    const lines = file.csv.split(/\r?\n/);
     for (let i = 1; i < lines.length; i++) {
       const line = lines[i];
       if (!line) continue;

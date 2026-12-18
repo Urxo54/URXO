@@ -1,6 +1,6 @@
 // Drawings use continuous time/price anchors, never candle-snapped anchors.
-// The source candles are used only to translate between chart X coordinates
-// and timestamps. The stored timestamp itself is never rounded or rewritten.
+// The source candles translate between chart X coordinates and timestamps.
+// The saved timestamp and price are never rounded or rewritten.
 
 function intervalAround(data, index, fallback) {
   if (!data?.length) return Math.max(1, fallback || 60);
@@ -29,9 +29,6 @@ export function createChartAnchor({ chart, series, point, timeframeSeconds, data
   const data = sourceData?.length ? sourceData : series.data();
   if (!data.length) return null;
 
-  // coordinateToLogical preserves fractional X positions between bars.
-  // Convert that fraction to continuous time; do not call coordinateToTime,
-  // because Lightweight Charts returns the time of a nearby actual bar.
   const logical = timeScale.coordinateToLogical(point.x);
   if (!Number.isFinite(logical)) return null;
 
@@ -41,14 +38,15 @@ export function createChartAnchor({ chart, series, point, timeframeSeconds, data
   return { time, price };
 }
 
-export function projectAnchor({ chart, series, anchor, data: sourceData }) {
+export function projectAnchor({ chart, series, anchor, data: sourceData, timeframeSeconds }) {
   if (!chart || !series || !anchor || !Number.isFinite(anchor.time) || !Number.isFinite(anchor.price)) return null;
   const timeScale = chart.timeScale();
   const data = sourceData?.length ? sourceData : series.data();
   if (!data.length) return null;
 
   // Find the fractional logical position for the exact saved timestamp.
-  // This interpolates between bars without changing the saved timestamp.
+  // Crucially, use the active timeframe interval when only one visible bar
+  // exists; otherwise a future anchor would incorrectly default to 60 seconds.
   let lo = 0;
   let hi = data.length - 1;
   while (lo <= hi) {
@@ -61,10 +59,10 @@ export function projectAnchor({ chart, series, anchor, data: sourceData }) {
   if (lo < data.length && data[lo].time === anchor.time) {
     logical = lo;
   } else if (lo <= 0) {
-    logical = (anchor.time - data[0].time) / intervalAround(data, 0, 60);
+    logical = (anchor.time - data[0].time) / intervalAround(data, 0, timeframeSeconds);
   } else if (lo >= data.length) {
     const lastIndex = data.length - 1;
-    logical = lastIndex + (anchor.time - data[lastIndex].time) / intervalAround(data, lastIndex, 60);
+    logical = lastIndex + (anchor.time - data[lastIndex].time) / intervalAround(data, lastIndex, timeframeSeconds);
   } else {
     const left = lo - 1;
     const right = lo;
@@ -78,10 +76,12 @@ export function projectAnchor({ chart, series, anchor, data: sourceData }) {
   return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : null;
 }
 
-export function projectDrawings({ chart, series, drawings, data }) {
+export function projectDrawings({ chart, series, drawings, data, timeframeSeconds }) {
   return drawings.map((drawing) => ({
     drawing,
-    points: drawing.points.map((anchor) => projectAnchor({ chart, series, anchor, data })),
+    points: drawing.points.map((anchor) => projectAnchor({
+      chart, series, anchor, data, timeframeSeconds,
+    })),
   })).filter((item) => item.points.length && item.points.every(Boolean));
 }
 

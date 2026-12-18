@@ -6,7 +6,7 @@ import { loadMarketHistory } from '../data/marketData.js';
 const TIMEFRAMES=['MN1','W1','D1','H12','H8','H6','H4','H2','H1','M30','M15','M5','M1'];
 const SPEEDS=[1,2,5,10];
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-const fmt=(n)=>Number(n).toLocaleString('ru-RU',{minimumFractionDigits:3,maximumFractionDigits:3});
+const fmt=(n)=>Number(n).toLocaleString('ru-RU',{minimumFractionDigits:5,maximumFractionDigits:5});
 const tfSeconds={MN1:2592000,W1:604800,D1:86400,H12:43200,H8:28800,H6:21600,H4:14400,H2:7200,H1:3600,M30:1800,M15:900,M5:300,M1:60};
 
 function periodStart(time,tf){
@@ -139,7 +139,7 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol,initi
   if(!chartHost.current)return;
   const host=chartHost.current;
   const chart=createChart(host,{autoSize:true,width:Math.max(1,host.clientWidth),height:Math.max(1,host.clientHeight),layout:{attributionLogo:false,background:{type:ColorType.Solid,color:'#FAF9F5'},textColor:'#77736b',fontFamily:'DM Sans, Arial, sans-serif'},grid:{vertLines:{color:'rgba(26,25,23,.055)'},horzLines:{color:'rgba(26,25,23,.055)'}},crosshair:{mode:CrosshairMode.Normal,vertLine:{color:'#D94318',width:1,style:2,labelBackgroundColor:'#D94318'},horzLine:{color:'#D94318',width:1,style:2,labelBackgroundColor:'#D94318'}},rightPriceScale:{visible:true,borderColor:'rgba(26,25,23,.15)',scaleMargins:{top:.15,bottom:.15}},timeScale:{visible:true,borderColor:'rgba(26,25,23,.15)',timeVisible:true,secondsVisible:false,rightOffset:14,barSpacing:9},handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:true},handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:{time:true,price:true},axisDoubleClickReset:true}});
-  const series=chart.addSeries(CandlestickSeries,{upColor:'#0E8A55',downColor:'#D94318',borderUpColor:'#0E8A55',borderDownColor:'#D94318',wickUpColor:'#0E8A55',wickDownColor:'#D94318',priceFormat:{type:'price',precision:3,minMove:0.001}});
+  const series=chart.addSeries(CandlestickSeries,{upColor:'#0E8A55',downColor:'#D94318',borderUpColor:'#0E8A55',borderDownColor:'#D94318',wickUpColor:'#0E8A55',wickDownColor:'#D94318',priceFormat:{type:'price',precision:5,minMove:0.00001}});
   chartRef.current=chart;candleRef.current=series;
   const onChartClick=param=>{
    if(!param?.point)return;const mode=drawModeRef.current;if(mode==='cursor'&&editDrawingRef.current==null){const hit=drawingHitTest(param.point.x,param.point.y);setSelectedDrawing(hit);selectedDrawingRef.current=hit;if(hit!=null){const d=drawingsRef.current.find(x=>x.id===hit);if(d?.type==='text'&&window.__urxoLastDrawingClick===hit){setNoteAnchor(d.points[0]);setNoteDraft(d.text||'');setEditingTextId(d.id);setNoteModal(true);window.__urxoLastDrawingClick=null}else window.__urxoLastDrawingClick=hit;}return;}

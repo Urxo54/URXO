@@ -4,11 +4,15 @@
 
 function intervalAround(data, index, fallback) {
   if (!data?.length) return Math.max(1, fallback || 60);
+  // Outside the loaded bars, use the timeframe's nominal interval.
+  // The nearest pair may straddle a weekend/session gap and must not
+  // stretch the logical spacing of an anchor beyond the chart data.
+  if (Number.isFinite(fallback) && fallback > 0) return fallback;
   const i = Math.max(0, Math.min(data.length - 1, index));
   const before = data[i - 1];
   const after = data[i + 1];
   const span = before ? data[i].time - before.time : (after ? after.time - data[i].time : 0);
-  return Math.max(1, span || fallback || 60);
+  return Math.max(1, span || 60);
 }
 
 function timeAtLogical(data, logical, fallback) {

@@ -258,7 +258,7 @@ export default function Terminal({trade,balance,symbol='EUR/USD',setSymbol,initi
    else if(hitTP)finish('TP',next);
   }
  };
- useEffect(()=>{if(!playing)return;const id=setInterval(advance,850/speed);return()=>clearInterval(id)},[playing,speed,cursor,position,pending,start,history]);
+ useEffect(()=>{if(!playing)return;const id=setInterval(advance,850/speed);return()=>clearInterval(id)},[playing,speed,cursor,position,pending,baseHistory]);
  const submitOrder=side=>{
   if(position||pending)return;
   const sl=Number(slInput),tp=Number(tpInput);
